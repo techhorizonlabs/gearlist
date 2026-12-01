@@ -1,6 +1,6 @@
 {
   "title": "Gearlist",
-  "updated": "2026-11-15",
+  "updated": "2026-12-01",
   "resources": [
     {
       "id": "agent-deck",
@@ -6320,6 +6320,20 @@
       "source_checked": "2026-11-15",
       "added": "2026-11-15",
       "verification": "Official repository pages reviewed; not installed or run",
+      "thl_project": false
+    },
+    {
+      "id": "super-agent",
+      "name": "Super Agent",
+      "category": "Agent tools",
+      "url": "https://super-agent.team/",
+      "description": "Super Agent works 24/7: it takes your requests, hands them to Claude Code, Codex or Grok on your own computers, and reports back when the work is done.",
+      "for_whom": "People who run Claude Code, Codex or Grok on their own computers and want to hand work to them from the web workspace, WeChat or Telegram.",
+      "access_notes": "Install the desktop app for macOS or Windows and sign in to connect the computer; the coding agents run on your own machines. It asks before editing files or running commands, and each bot has its own approval level. Requests come from the web workspace, WeChat or Telegram, or from schedules and rules. Free plan; Pro is $14.90/month (pricing page read 1 Dec 2026). The local daemon, crewbot-connector, is MIT on GitHub; the hosted service licence is not stated. Not installed or run.",
+      "source_url": "https://super-agent.team/",
+      "source_checked": "2026-12-01",
+      "added": "2026-12-01",
+      "verification": "Official documentation reviewed; not installed or independently tested",
       "thl_project": false
     }
   ]

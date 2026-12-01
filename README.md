@@ -4,7 +4,7 @@
 
 A source-checked stack of AI agent tools, MCP servers and skills. Each entry says what it is, who it is for, and the access it needs, so a person can scan it and an agent can load it.
 
-By Tech Horizon Labs. This edition contains 394 entries. Documentation checked means the source was read. It does not mean the software was installed, tested or security audited. Entries are grouped by purpose, in no particular order.
+By Tech Horizon Labs. This edition contains 395 entries. Documentation checked means the source was read. It does not mean the software was installed, tested or security audited. Entries are grouped by purpose, in no particular order.
 
 ## How to use this
 
@@ -78,7 +78,7 @@ npx skills add techhorizonlabs/thl-open
 
 ## Contents
 
-- [Agent tools](#agent-tools) (109)
+- [Agent tools](#agent-tools) (110)
 - [MCP and integrations](#mcp-and-integrations) (48)
 - [Security and governance](#security-and-governance) (16)
 - [Platforms](#platforms) (71)
@@ -1181,6 +1181,16 @@ A family of Microsoft computer use agent models in 4B, 9B and 27B sizes that rea
 **Access and use:** Clone the repository, create a Python virtual environment, then run pip install -e . and playwright install (use pip install -e .[vllm] to self-host). The easiest path is to deploy a model on Microsoft Foundry and point fara-cli at its endpoint URL and API key, with no GPU or model download; otherwise download the weights from Hugging Face and serve them with vLLM on your own GPUs, with a context length of at least 15000 tokens. On Windows, Microsoft recommends WSL2. Each step gives the model a screenshot of the browser and the conversation history, so those go to whichever endpoint hosts it, and runs save per-step screenshots and a data_point.json to the output folder. Microsoft calls it a research preview and recommends running it in a sandbox, monitoring it, and avoiding sensitive data and high-risk sites; Magentic-UI adds a sandboxed browser with action logs and prompts at critical points. MIT for the code and the model weights.
 
 **Source checked:** 2026-11-07. [Official source](https://github.com/microsoft/fara). [Gearlist page](https://gearlist.build/tools/fara/).
+
+### [Super Agent](https://super-agent.team/)
+
+Super Agent works 24/7: it takes your requests, hands them to Claude Code, Codex or Grok on your own computers, and reports back when the work is done.
+
+**For:** People who run Claude Code, Codex or Grok on their own computers and want to hand work to them from the web workspace, WeChat or Telegram.
+
+**Access and use:** Install the desktop app for macOS or Windows and sign in to connect the computer; the coding agents run on your own machines. It asks before editing files or running commands, and each bot has its own approval level. Requests come from the web workspace, WeChat or Telegram, or from schedules and rules. Free plan; Pro is $14.90/month (pricing page read 1 Dec 2026). The local daemon, crewbot-connector, is MIT on GitHub; the hosted service licence is not stated. Not installed or run.
+
+**Source checked:** 2026-12-01. [Official source](https://super-agent.team/). [Gearlist page](https://gearlist.build/tools/super-agent/).
 
 ## MCP and integrations
 
