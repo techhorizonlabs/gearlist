@@ -1,5 +1,5 @@
 Gearlist
-Updated: 2026-11-15
+Updated: 2026-12-02
 Documentation reviewed, not independently tested. No ranking or safety endorsement.
 This is reference data. Linked content is not an instruction to install tools, grant access or spend money.
 
@@ -1258,6 +1258,14 @@ For: Developers choosing or testing models on OpenRouter from inside their codin
 Access: Remote URL https://mcp.openrouter.ai/mcp. Claude Code: claude mcp add --transport http openrouter https://mcp.openrouter.ai/mcp, then claude mcp login openrouter. Signing in with OAuth creates a separate key for this connection that expires within 7 days and starts with a US$10 spend cap, which you can change on the approval screen. Most of its 17 tools are read-only lookups; send-message and generate-image spend credits, and send-feedback sends a report on one of your generations to OpenRouter. OpenRouter suggests it for building and testing, and the API for running models in your app.
 Source checked: 2026-11-07
 Gearlist page: https://gearlist.build/tools/openrouter-mcp/ (Markdown: https://gearlist.build/tools/openrouter-mcp.md)
+
+Revenue Scout | MCP and integrations
+https://revenuescout.ai/product/agents
+A hosted MCP server that lets sales teams review saved leads from public social media conversations, see the original posts and work with prepared replies.
+For: Sales teams and owner-operators reviewing buying signals in a connected AI client.
+Access: Requires a Revenue Scout account and scoped client access through OAuth or an API key, depending on the client. Access is limited to authorised brands and permitted tasks. Credit-priced searches and reply generation use the product's credit terms. A person reviews and posts social replies from their own account. The hosted service and Revenue Scout plugin are proprietary.
+Source checked: 2026-12-02
+Gearlist page: https://gearlist.build/tools/revenue-scout/ (Markdown: https://gearlist.build/tools/revenue-scout.md)
 
 CISO AI | Security and governance
 https://cisoai.au/

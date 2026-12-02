@@ -1,6 +1,6 @@
 {
   "title": "Gearlist",
-  "updated": "2026-11-15",
+  "updated": "2026-12-02",
   "resources": [
     {
       "id": "agent-deck",
@@ -6320,6 +6320,20 @@
       "source_checked": "2026-11-15",
       "added": "2026-11-15",
       "verification": "Official repository pages reviewed; not installed or run",
+      "thl_project": false
+    },
+    {
+      "id": "revenue-scout",
+      "name": "Revenue Scout",
+      "category": "MCP and integrations",
+      "url": "https://revenuescout.ai/product/agents",
+      "description": "A hosted MCP server that lets sales teams review saved leads from public social media conversations, see the original posts and work with prepared replies.",
+      "for_whom": "Sales teams and owner-operators reviewing buying signals in a connected AI client.",
+      "access_notes": "Requires a Revenue Scout account and scoped client access through OAuth or an API key, depending on the client. Access is limited to authorised brands and permitted tasks. Credit-priced searches and reply generation use the product's credit terms. A person reviews and posts social replies from their own account. The hosted service and Revenue Scout plugin are proprietary.",
+      "source_url": "https://revenuescout.ai/product/agents",
+      "source_checked": "2026-12-02",
+      "added": "2026-12-02",
+      "verification": "Official documentation reviewed; not independently tested",
       "thl_project": false
     }
   ]

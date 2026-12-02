@@ -4,7 +4,7 @@
 
 A source-checked stack of AI agent tools, MCP servers and skills. Each entry says what it is, who it is for, and the access it needs, so a person can scan it and an agent can load it.
 
-By Tech Horizon Labs. This edition contains 394 entries. Documentation checked means the source was read. It does not mean the software was installed, tested or security audited. Entries are grouped by purpose, in no particular order.
+By Tech Horizon Labs. This edition contains 395 entries. Documentation checked means the source was read. It does not mean the software was installed, tested or security audited. Entries are grouped by purpose, in no particular order.
 
 ## How to use this
 
@@ -79,7 +79,7 @@ npx skills add techhorizonlabs/thl-open
 ## Contents
 
 - [Agent tools](#agent-tools) (109)
-- [MCP and integrations](#mcp-and-integrations) (48)
+- [MCP and integrations](#mcp-and-integrations) (49)
 - [Security and governance](#security-and-governance) (16)
 - [Platforms](#platforms) (71)
 - [Protocols](#protocols) (9)
@@ -1663,6 +1663,16 @@ OpenRouter's hosted MCP server that lets a coding agent look up live models, pri
 **Access and use:** Remote URL https://mcp.openrouter.ai/mcp. Claude Code: claude mcp add --transport http openrouter https://mcp.openrouter.ai/mcp, then claude mcp login openrouter. Signing in with OAuth creates a separate key for this connection that expires within 7 days and starts with a US$10 spend cap, which you can change on the approval screen. Most of its 17 tools are read-only lookups; send-message and generate-image spend credits, and send-feedback sends a report on one of your generations to OpenRouter. OpenRouter suggests it for building and testing, and the API for running models in your app.
 
 **Source checked:** 2026-11-07. [Official source](https://openrouter.ai/docs/guides/overview/mcp-server). [Gearlist page](https://gearlist.build/tools/openrouter-mcp/).
+
+### [Revenue Scout](https://revenuescout.ai/product/agents)
+
+A hosted MCP server that lets sales teams review saved leads from public social media conversations, see the original posts and work with prepared replies.
+
+**For:** Sales teams and owner-operators reviewing buying signals in a connected AI client.
+
+**Access and use:** Requires a Revenue Scout account and scoped client access through OAuth or an API key, depending on the client. Access is limited to authorised brands and permitted tasks. Credit-priced searches and reply generation use the product's credit terms. A person reviews and posts social replies from their own account. The hosted service and Revenue Scout plugin are proprietary.
+
+**Source checked:** 2026-12-02. [Official source](https://revenuescout.ai/product/agents). [Gearlist page](https://gearlist.build/tools/revenue-scout/).
 
 ## Security and governance
 
