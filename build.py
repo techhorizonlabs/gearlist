@@ -8,6 +8,7 @@ from added_dates import check as check_added
 import specs
 import guides
 import builds
+import entry_fields
 
 root = Path(__file__).parent
 data = json.loads((root / "resources.json").read_text())
@@ -37,6 +38,8 @@ GUIDES = json.loads((root / "guides.json").read_text()) if (root / "guides.json"
 # Priced builds (builds.json): part lists with retailer prices. builds.py explains the checks.
 BUILDS = json.loads((root / "builds.json").read_text()) if (root / "builds.json").exists() else None
 problems = check_added(entries, data.get("updated")) + specs.check(entries) + guides.check(GUIDES, entries)
+# The optional tasks, connect, cost, auth and links fields. entry_fields.py explains them.
+problems += entry_fields.check(entries)
 if BUILDS is not None:
     problems += builds.check(BUILDS, entries)
 if problems:
@@ -193,6 +196,7 @@ for category in dict.fromkeys(e["category"] for e in entries):
             e["description"] + aff,
             "For: " + e["for_whom"],
             "Access: " + e["access_notes"],
+            *entry_fields.text_lines(e),
             "Source checked: " + e["source_checked"],
             "Gearlist page: " + tool_page(e) + " (Markdown: " + tool_md(e) + ")",
             "",
