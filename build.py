@@ -208,7 +208,7 @@ lines += [
     "",
     "Tech Horizon Labs entries are labelled. This edition uses no affiliate links or paid placement. Third party products keep their own licences and terms.",
     "",
-    "Directory text and build script: [MIT licence](LICENSE).",
+    "Directory text and build script: [MIT licence](LICENSE). [NOTICE](NOTICE) says what the licence covers.",
     "",
 ]
 (root / "README.md").write_text("\n".join(lines))
