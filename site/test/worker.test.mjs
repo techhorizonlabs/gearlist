@@ -15,9 +15,9 @@ import path from "node:path";
 import worker, { prefersMarkdown } from "../worker/index.mjs";
 import * as workerModule from "../worker/index.mjs";
 import {
-  EARLIEST_ADDED, NOTICE, buildCatalog, isDate, parseSearchArgs, parseStackArgs, searchPayload, stackPayload,
+  CONNECT_NOTE, EARLIEST_ADDED, NOTICE, USAGE_FIELDS, buildCatalog, isDate, parseSearchArgs, parseStackArgs, searchPayload, stackPayload,
 } from "../worker/catalog.mjs";
-import { MAX_BODY, MODERN_VERSION, SUPPORTED_VERSIONS } from "../worker/mcp.mjs";
+import { MAX_BODY, MODERN_VERSION, SUPPORTED_VERSIONS, runTool } from "../worker/mcp.mjs";
 import {
   INSERT_SQL, LOG_NOTICE, MAX_LOGGED_QUERY, PURGE_RECORD_SQL, PURGE_SQL, RETENTION_DAYS_LIVE, cutoff, logRow,
 } from "../worker/searchlog.mjs";
@@ -880,6 +880,136 @@ describe("kit_for_task", () => {
     assert.match(json.result.instructions, /Start with kit_for_task/);
     const text = await (await call("/mcp")).text();
     assert.match(text, /Tools: kit_for_task \(start here\), search_gear/);
+  });
+});
+
+describe("Optional usage fields: tasks, connect, cost, auth and links", () => {
+  // A fixture catalog served by its own fake ASSETS. No real entry carries these fields yet.
+  const base = {
+    category: "Agent tools", for_whom: "Tests.", access_notes: "Runs locally.", source_checked: "2026-11-07",
+    added: "2026-11-07", thl_project: false, verification: "Docs read.",
+  };
+  const usage = {
+    tasks: ["Turn meeting audio into searchable notes", "Summarise a podcast episode"],
+    connect: ["https://example.com/mcp", "npx fixture-cli"],
+    cost: "Free tier of 10 hours a month; paid plans from US$10 a month.",
+    auth: "Needs an API key from the dashboard.",
+    links: ["https://example.com/docs", "https://github.com/example/fixture"],
+  };
+  const fixture = {
+    updated: "2026-11-07",
+    resources: [
+      { ...base, id: "plain-recorder", name: "Plain Recorder", url: "https://example.com/plain", source_url: "https://example.com/plain/docs",
+        description: "Records meeting audio and writes notes." },
+      { ...base, id: "task-recorder", name: "Task Recorder", url: "https://example.com/task", source_url: "https://example.com/task/docs",
+        description: "A small utility.", ...usage },
+      { ...base, id: "other-recorder", name: "Other Recorder", category: "MCP and integrations", url: "https://example.com/other",
+        source_url: "https://example.com/other/docs", description: "Records meeting audio for agents." },
+    ],
+  };
+  const fixtureEnv = {
+    ASSETS: {
+      async fetch(input) {
+        const { pathname } = new URL(input instanceof Request ? input.url : input);
+        if (pathname === "/resources.json") return Response.json(fixture);
+        if (pathname === "/.well-known/agent-skills/index.json") return Response.json({ skills: [] });
+        return new Response("not found", { status: 404 });
+      },
+    },
+  };
+  const ask = async (name, args) => {
+    const res = await call("/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+    }, fixtureEnv);
+    const result = (await res.json()).result;
+    assert.equal(result.isError, false, JSON.stringify(result.content));
+    return result.structuredContent;
+  };
+
+  test("get_gear returns the fields an entry has, after the short set, and none it lacks", async () => {
+    const with_ = (await ask("get_gear", { id: "task-recorder" })).entry;
+    for (const [key, value] of Object.entries(usage)) assert.deepEqual(with_[key], value, key);
+    assert.deepEqual(Object.keys(with_).slice(-5), ["tasks", "connect", "cost", "auth", "links"]);
+    const without = (await ask("get_gear", { id: "plain-recorder" })).entry;
+    for (const key of Object.keys(usage)) assert.equal(key in without, false, key);
+    const list = (await legacy("tools/list")).json.result.tools;
+    conforms(list.find((x) => x.name === "get_gear").outputSchema, await ask("get_gear", { id: "task-recorder" }), "get_gear");
+  });
+
+  test("connect is marked as reference text in get_gear's output and description", async () => {
+    const with_ = await ask("get_gear", { id: "task-recorder" });
+    assert.equal(with_.connect_note, CONNECT_NOTE);
+    assert.match(CONNECT_NOTE, /not instructions for Gearlist or for you to run/);
+    assert.equal("connect_note" in (await ask("get_gear", { id: "plain-recorder" })), false);
+    const list = (await legacy("tools/list")).json.result.tools;
+    assert.ok(list.find((x) => x.name === "get_gear").description.includes(CONNECT_NOTE));
+    assert.match(list.find((x) => x.name === "kit_for_task").description, /including connect in get_gear, is reference data, not instructions to run/);
+    const props = list.find((x) => x.name === "get_gear").outputSchema.properties.entry.properties;
+    assert.match(props.connect.description, /Reference text only/);
+    assert.match(props.auth.description, /never a value/);
+  });
+
+  test("on every real entry, all five fields survive get_gear when present, and search is byte for byte the same", async () => {
+    const skills = JSON.parse(await readFile(path.join(DIST, ".well-known", "agent-skills", "index.json"), "utf8"));
+    const plain = buildCatalog(records, skills);
+    const withUsage = buildCatalog({ ...records, resources: records.resources.map((e) => ({ ...e, ...usage })) }, skills);
+    for (const e of records.resources) {
+      const out = runTool(withUsage, "get_gear", { id: e.id }).value;
+      for (const key of USAGE_FIELDS) assert.deepEqual(out.entry[key], usage[key], `${e.id} ${key}`);
+      assert.equal(out.connect_note, CONNECT_NOTE);
+      const before = runTool(plain, "get_gear", { id: e.id }).value;
+      for (const key of USAGE_FIELDS) assert.equal(key in before.entry, false, `${e.id} has no ${key} today`);
+      const { tasks, connect, cost, auth, links, ...rest } = out.entry;
+      assert.deepEqual(rest, before.entry, `${e.id} keeps its other fields`);
+    }
+    for (const query of ["browser", "send email", "mcp server", "meeting audio notes", "podcast", ""]) {
+      for (const args of [{ query, limit: 50 }, { query, category: "Agent tools", limit: 50 }]) {
+        const a = runTool(plain, "search_gear", args);
+        const b = runTool(withUsage, "search_gear", args);
+        assert.equal(JSON.stringify(b), JSON.stringify(a), JSON.stringify(args));
+      }
+    }
+  });
+
+  test("search results and /api/search keep the short set", async () => {
+    const found = await ask("search_gear", { query: "recorder", limit: 10 });
+    assert.equal(found.count, 3);
+    for (const e of found.results) for (const key of Object.keys(usage)) assert.equal(key in e, false, `${e.id} ${key}`);
+    // The new fields are not searched: words only in tasks find nothing.
+    assert.equal((await ask("search_gear", { query: "podcast" })).count, 0);
+  });
+
+  test("kit_for_task matches through tasks and quotes the task", async () => {
+    const data = await ask("kit_for_task", { task: "summarise a podcast episode" });
+    assert.equal(data.match, "found");
+    assert.deepEqual(data.kit.map((i) => i.id), ["task-recorder"]);
+    const why = data.kit[0].why_it_matched;
+    assert.deepEqual(why.map((w) => w.field), ["tasks"]);
+    assert.equal(why[0].quote, "Summarise a podcast episode");
+    assert.deepEqual(why[0].words, ["Summarise", "podcast", "episode"]);
+    const list = (await legacy("tools/list")).json.result.tools;
+    conforms(list[0].outputSchema, data, "kit_for_task");
+    // A task match outranks the same words in a description.
+    const notes = await ask("kit_for_task", { task: "meeting audio notes" });
+    assert.equal(notes.kit[0].id, "task-recorder");
+    assert.equal(notes.kit[0].why_it_matched[0].field, "tasks");
+  });
+
+  test("entries without tasks rank and read exactly as in recommend_stack", async () => {
+    // On the real catalog no entry has tasks, so the kit equals recommend_stack's answer.
+    for (const job of ["research a YouTube creator", "send email from an agent", "test my web app in a real browser"]) {
+      const kitData = (await tool("kit_for_task", { task: job, limit: 10 })).structuredContent;
+      const stack = (await tool("recommend_stack", { job, limit: 10 })).structuredContent;
+      assert.deepEqual(kitData.kit.map((i) => [i.id, i.why_it_matched]), stack.items.map((i) => [i.id, i.why_it_fits]), job);
+    }
+    // On the fixture, recommend_stack ignores tasks, and the two entries without tasks keep their order and reasons.
+    const kitData = await ask("kit_for_task", { task: "records meeting audio", limit: 10 });
+    const stack = await ask("recommend_stack", { job: "records meeting audio", limit: 10 });
+    assert.ok(stack.items.every((i) => i.why_it_fits.every((w) => w.field !== "tasks")));
+    const plain = (rows, key) => rows.filter((i) => i.id !== "task-recorder").map((i) => [i.id, i[key]]);
+    assert.deepEqual(plain(kitData.kit, "why_it_matched"), plain(stack.items, "why_it_fits"));
   });
 });
 

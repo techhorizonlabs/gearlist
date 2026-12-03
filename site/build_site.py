@@ -31,6 +31,7 @@ import added_dates  # noqa: E402
 import specs  # noqa: E402
 import guides  # noqa: E402
 import builds  # noqa: E402
+import entry_fields  # noqa: E402
 
 BASE_URL = "https://gearlist.build/"
 REPO_URL = "https://github.com/techhorizonlabs/gearlist"
@@ -314,7 +315,7 @@ def load_entries():
             fail(f"entry id {e['id']} must be lowercase letters, digits and single hyphens, since it is the page address")
         ids.add(e["id"])
         urls.add(e["url"])
-    problems = added_dates.check(entries, data.get("updated"))
+    problems = added_dates.check(entries, data.get("updated")) + entry_fields.check(entries)
     if problems:
         fail(problems[0] + (f" ({len(problems) - 1} more like this.)" if len(problems) > 1 else ""))
     return data, entries
@@ -1181,6 +1182,29 @@ def render_checked(e):
     )
 
 
+def render_usage(e):
+    """The "Using it" section on an entry page, from the optional fields in entry_fields.py.
+    Empty when the entry has none of them."""
+    rows = []
+    for key, label, value in entry_fields.present(e):
+        if key == "links":
+            items = "".join(f'<li><a href="{esc(v)}">{esc(display_url(v))}</a></li>' for v in value)
+            rows.append(f"<dt>{label}</dt><dd><ul>{items}</ul></dd>")
+        elif key in ("tasks", "connect"):
+            tag = "code" if key == "connect" else None
+            items = "".join(f"<li><{tag}>{esc(v)}</{tag}></li>" if tag else f"<li>{esc(v)}</li>" for v in value)
+            rows.append(f"<dt>{label}</dt><dd><ul>{items}</ul></dd>")
+        else:
+            rows.append(f"<dt>{label}</dt><dd>{esc(value)}</dd>")
+    if not rows:
+        return ""
+    return (
+        '<section class="details usage" aria-labelledby="h-usage">\n<h2 id="h-usage">Using it</h2>\n<dl>\n'
+        + "\n".join(rows)
+        + "\n</dl>\n</section>\n"
+    )
+
+
 def render_tool_page(e, g, related, *, title, description, og, assets, groups):
     name = esc(e["name"])
     checked = e["source_checked"]
@@ -1215,7 +1239,7 @@ def render_tool_page(e, g, related, *, title, description, og, assets, groups):
 <h2 id="h-for">Who it is for</h2>
 <p>{esc(e["for_whom"])}</p>
 </section>
-</div>
+{render_usage(e)}</div>
 <div class="sheet-side">
 {render_checked(e)}
 <section class="details" aria-labelledby="h-details">
@@ -1505,6 +1529,7 @@ def render_tool_md(e, g, related, *, title, description, og):
         "- Added to Gearlist: " + added_text(e),
         "- For: " + e["for_whom"],
         "- Access and use: " + e["access_notes"],
+        *entry_fields.text_lines(e, "- "),
         f'- Gearlist id: `{e["id"]}`, for the MCP tool get_gear at {MCP_URL}',
         "",
         "## What we checked",
