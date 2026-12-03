@@ -4,7 +4,8 @@
 // Only the run_worker_first paths reach the Worker: the home page (for Markdown negotiation),
 // the MCP server, its server card (also at /.well-known/mcp/server-card.json), the JSON API and
 // its OpenAPI file. The Worker reads the catalog from these same assets through the ASSETS
-// binding and makes no other fetches.
+// binding and makes no other fetches. It writes one row per search to the SEARCH_LOG D1
+// database (no caller details), and a daily cron deletes rows older than 90 days.
 // Served on gearlist.build and www.gearlist.build as Worker custom domains.
 {
   "name": "gearlist-site",
@@ -26,6 +27,20 @@
       "simple": { "limit": 120, "period": 60 }
     }
   ],
+  // Search log: day, hour, tool, query text and result count per search_gear or kit_for_task
+  // call, with nothing about the caller. Schema: sql/search_log.sql. Weekly totals:
+  // sql/weekly_totals.sql. The Worker skips logging when this binding is absent.
+  // NOT CREATED YET. A human must create the database and put its id here before the next
+  // deploy (see README.md, Deploy): wrangler d1 create gearlist-search-log
+  "d1_databases": [
+    {
+      "binding": "SEARCH_LOG",
+      "database_name": "gearlist-search-log",
+      "database_id": "REPLACE-WITH-D1-DATABASE-ID-CREATED-BY-A-HUMAN"
+    }
+  ],
+  // Daily at 03:17 UTC: deletes search log rows more than 90 days old (scheduled() in worker/index.mjs).
+  "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true },
   "workers_dev": true,
   "routes": [

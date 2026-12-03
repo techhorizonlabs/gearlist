@@ -18,6 +18,9 @@ import {
   EARLIEST_ADDED, NOTICE, buildCatalog, isDate, parseSearchArgs, parseStackArgs, searchPayload, stackPayload,
 } from "../worker/catalog.mjs";
 import { MAX_BODY, MODERN_VERSION, SUPPORTED_VERSIONS } from "../worker/mcp.mjs";
+import {
+  INSERT_SQL, MAX_LOGGED_QUERY, PURGE_SQL, RETENTION_DAYS, cutoffDay, logRow,
+} from "../worker/searchlog.mjs";
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(SITE, "dist");
@@ -1296,5 +1299,220 @@ describe("Search API, OpenAPI and discovery", () => {
   test("workers.dev responses are marked noindex", async () => {
     const res = await worker.fetch(new Request("https://gearlist-site.example.workers.dev/mcp"), env);
     assert.equal(res.headers.get("X-Robots-Tag"), "noindex");
+  });
+});
+
+describe("Search log", () => {
+  // A stand-in for a D1 binding. It records every statement and keeps inserted rows in
+  // memory, and applies the purge DELETE to them, so the tests can read what was stored.
+  function fakeD1({ failPrepare = false, failRun = false, hang = false } = {}) {
+    const statements = [];
+    const rows = [];
+    return {
+      statements,
+      rows,
+      prepare(sql) {
+        if (failPrepare) throw new Error("D1 is down");
+        return {
+          bind(...values) {
+            return {
+              async run() {
+                statements.push({ sql, values });
+                if (hang) return new Promise(() => {});
+                if (failRun) throw new Error("D1 write failed");
+                if (sql === INSERT_SQL) {
+                  const [day, hour, tool, query, result_count, empty_result] = values;
+                  rows.push({ day, hour, tool, query, result_count, empty_result });
+                } else if (sql === PURGE_SQL) {
+                  for (let i = rows.length - 1; i >= 0; i--) if (rows[i].day < values[0]) rows.splice(i, 1);
+                }
+                return { success: true };
+              },
+            };
+          },
+        };
+      },
+    };
+  }
+
+  function fakeCtx() {
+    const pending = [];
+    return { pending, waitUntil: (p) => pending.push(p), settle: () => Promise.allSettled(pending) };
+  }
+
+  // Headers that identify a caller. None of these values may reach the log.
+  const IDENTIFIERS = {
+    "CF-Connecting-IP": "203.0.113.77",
+    "X-Forwarded-For": "198.51.100.23",
+    "User-Agent": "SecretAgent/9.9 (caller-fingerprint)",
+    "Mcp-Session-Id": "session-abc-123",
+    Cookie: "sid=cookie-value-456",
+    Authorization: "Bearer token-789",
+    Origin: "https://caller.example",
+  };
+
+  async function callTool(name, args, testEnv, ctx) {
+    const req = new Request(ORIGIN + "/mcp", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": "2025-06-18",
+        ...IDENTIFIERS,
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method: "tools/call", params: { name, arguments: args } }),
+    });
+    const res = await worker.fetch(req, testEnv, ctx);
+    return { res, json: await res.json() };
+  }
+
+  test("a search_gear call logs day, hour, tool, query and result count, and nothing about the caller", async () => {
+    const db = fakeD1();
+    const ctx = fakeCtx();
+    const before = new Date();
+    const { res, json } = await callTool("search_gear", { query: "  browser automation  ", limit: 3 }, { ...env, SEARCH_LOG: db }, ctx);
+    const after = new Date();
+    assert.equal(res.status, 200);
+    assert.equal(json.result.isError, false);
+    assert.equal(ctx.pending.length, 1, "the insert goes through ctx.waitUntil");
+    await ctx.settle();
+    assert.equal(db.statements.length, 1);
+    const { sql, values } = db.statements[0];
+    assert.equal(sql, INSERT_SQL);
+    assert.match(sql, /\(day, hour, tool, query, result_count, empty_result\)/);
+    assert.equal(values.length, 6);
+    const [day, hour, tool, query, count, empty] = values;
+    assert.ok([before, after].some((d) => d.toISOString().slice(0, 10) === day), "day is the UTC date");
+    assert.ok([before, after].some((d) => d.getUTCHours() === hour), "hour is the UTC hour");
+    assert.equal(tool, "search_gear");
+    assert.equal(query, "browser automation", "the query as sent, trimmed");
+    assert.equal(count, json.result.structuredContent.count);
+    assert.equal(count, 3);
+    assert.equal(empty, 0);
+    const stored = JSON.stringify(db.statements);
+    for (const value of Object.values(IDENTIFIERS)) {
+      assert.ok(!stored.includes(value), `the log holds no caller identifier (${value})`);
+    }
+    for (const word of ["ip", "agent", "session", "cookie", "header", "origin"]) {
+      assert.ok(!new RegExp(word, "i").test(sql.replace("search_log", "")), `no ${word} column`);
+    }
+  });
+
+  test("an empty result sets empty_result, and long queries are cut to 200 characters", async () => {
+    const db = fakeD1();
+    const ctx = fakeCtx();
+    const testEnv = { ...env, SEARCH_LOG: db };
+    const none = await callTool("search_gear", { query: "zzqqxxnotaword" }, testEnv, ctx);
+    assert.equal(none.json.result.structuredContent.count, 0);
+    const long = "browser " + "x".repeat(190);
+    await callTool("search_gear", { query: long }, testEnv, ctx);
+    await ctx.settle();
+    assert.deepEqual(db.rows.map((r) => [r.tool, r.query, r.result_count, r.empty_result]), [
+      ["search_gear", "zzqqxxnotaword", 0, 1],
+      ["search_gear", long, db.rows[1].result_count, db.rows[1].result_count === 0 ? 1 : 0],
+    ]);
+    const row = logRow("search_gear", " " + "y".repeat(500) + " ", 4, new Date("2026-12-03T22:45:10Z"));
+    assert.deepEqual(row, {
+      day: "2026-12-03", hour: 22, tool: "search_gear", query: "y".repeat(MAX_LOGGED_QUERY), result_count: 4, empty_result: 0,
+    });
+    assert.deepEqual(Object.keys(row), ["day", "hour", "tool", "query", "result_count", "empty_result"]);
+  });
+
+  test("other tools and refused calls are not logged", async () => {
+    const db = fakeD1();
+    const ctx = fakeCtx();
+    const testEnv = { ...env, SEARCH_LOG: db };
+    for (const [name, args] of [
+      ["get_gear", { id: records.resources[0].id }],
+      ["list_categories", {}],
+      ["list_skills", {}],
+      ["recommend_stack", { job: "send email" }],
+      ["search_gear", { query: "x".repeat(201) }],
+      ["search_gear", { query: "browser", limit: 99 }],
+    ]) {
+      await callTool(name, args, testEnv, ctx);
+    }
+    await ctx.settle();
+    assert.deepEqual(db.statements, []);
+    await worker.fetch(new Request(ORIGIN + "/api/search?q=browser"), testEnv, ctx);
+    await ctx.settle();
+    assert.deepEqual(db.statements, [], "/api/search is not logged");
+  });
+
+  test("without the binding nothing is logged and the answer is the same", async () => {
+    const ctx = fakeCtx();
+    const withLog = await callTool("search_gear", { query: "send email" }, { ...env, SEARCH_LOG: fakeD1() }, fakeCtx());
+    const without = await callTool("search_gear", { query: "send email" }, env, ctx);
+    assert.equal(ctx.pending.length, 0);
+    assert.deepEqual(without.json.result, withLog.json.result);
+    const noCtx = await callTool("search_gear", { query: "send email" }, env, undefined);
+    assert.deepEqual(noCtx.json.result, withLog.json.result, "a missing ctx is fine too");
+    for (const binding of [null, {}, { prepare: "not a function" }]) {
+      const res = await callTool("search_gear", { query: "send email" }, { ...env, SEARCH_LOG: binding }, fakeCtx());
+      assert.deepEqual(res.json.result, withLog.json.result);
+    }
+  });
+
+  test("a failing or slow database never breaks or delays the answer", async () => {
+    const expected = (await callTool("search_gear", { query: "browser" }, env, fakeCtx())).json.result;
+    for (const options of [{ failPrepare: true }, { failRun: true }, { hang: true }]) {
+      const ctx = fakeCtx();
+      const { res, json } = await callTool("search_gear", { query: "browser" }, { ...env, SEARCH_LOG: fakeD1(options) }, ctx);
+      assert.equal(res.status, 200, JSON.stringify(options));
+      assert.deepEqual(json.result, expected, JSON.stringify(options));
+      if (!options.hang) {
+        const settled = await ctx.settle();
+        assert.ok(settled.every((s) => s.status === "fulfilled"), "the logged promise never rejects");
+      }
+    }
+    // A ctx.waitUntil that throws is caught as well.
+    const bad = { waitUntil() { throw new Error("no ctx"); } };
+    const { res } = await callTool("search_gear", { query: "browser" }, { ...env, SEARCH_LOG: fakeD1() }, bad);
+    assert.equal(res.status, 200);
+  });
+
+  test("the daily cron deletes rows more than 90 days old and keeps the rest", async () => {
+    assert.equal(RETENTION_DAYS, 90);
+    assert.equal(cutoffDay(new Date("2026-12-03T03:17:00Z")), "2026-09-04");
+    assert.equal(cutoffDay(new Date("2027-03-01T00:00:00Z")), "2026-12-01");
+    const db = fakeD1();
+    for (const day of ["2026-08-01", "2026-09-03", "2026-09-04", "2026-11-30", "2026-12-03"]) {
+      db.rows.push({ day, hour: 1, tool: "search_gear", query: "q", result_count: 1, empty_result: 0 });
+    }
+    await worker.scheduled({ scheduledTime: Date.parse("2026-12-03T03:17:00Z"), cron: "17 3 * * *" }, { ...env, SEARCH_LOG: db }, fakeCtx());
+    assert.deepEqual(db.statements, [{ sql: PURGE_SQL, values: ["2026-09-04"] }]);
+    assert.match(PURGE_SQL, /^DELETE FROM search_log WHERE day < \?1$/);
+    assert.deepEqual(db.rows.map((r) => r.day), ["2026-09-04", "2026-11-30", "2026-12-03"]);
+  });
+
+  test("the cron does nothing without the binding", async () => {
+    await worker.scheduled({ scheduledTime: Date.now(), cron: "17 3 * * *" }, env, fakeCtx());
+    await worker.scheduled({ scheduledTime: Date.now(), cron: "17 3 * * *" }, {}, fakeCtx());
+  });
+
+  test("wrangler.jsonc binds the database with a marked placeholder id and a daily cron", async () => {
+    const text = await readFile(path.join(SITE, "wrangler.jsonc"), "utf8");
+    const config = JSON.parse(text.split("\n").filter((line) => !/^\s*\/\//.test(line)).join("\n"));
+    assert.deepEqual(config.d1_databases.map((d) => d.binding), ["SEARCH_LOG"]);
+    assert.match(config.d1_databases[0].database_id, /^REPLACE-WITH-D1-DATABASE-ID-CREATED-BY-A-HUMAN$/);
+    assert.match(text, /NOT CREATED YET/);
+    assert.equal(config.triggers.crons.length, 1);
+    const [minute, hour, dom, month, dow] = config.triggers.crons[0].split(" ");
+    assert.ok(/^\d+$/.test(minute) && /^\d+$/.test(hour), "a fixed time each day");
+    assert.deepEqual([dom, month, dow], ["*", "*", "*"], "every day");
+  });
+
+  test("the schema matches what the Worker writes, and the weekly report reads no query text", async () => {
+    const schema = await readFile(path.join(SITE, "sql", "search_log.sql"), "utf8");
+    const body = /CREATE TABLE IF NOT EXISTS search_log \(([\s\S]*?)\n\);/.exec(schema)[1];
+    const columns = body.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("--")).map((l) => l.split(" ")[0]);
+    assert.deepEqual(columns, ["day", "hour", "tool", "query", "result_count", "empty_result"]);
+    assert.match(schema, /length\(query\) <= 200/);
+    const weekly = await readFile(path.join(SITE, "sql", "weekly_totals.sql"), "utf8");
+    const sqlOnly = weekly.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+    assert.ok(!/\bquery\b/.test(sqlOnly), "the weekly totals do not select query text");
+    assert.match(sqlOnly, /COUNT\(\*\) AS searches/);
+    assert.match(sqlOnly, /SUM\(empty_result\) AS empty_results/);
+    assert.match(sqlOnly, /GROUP BY tool/);
   });
 });

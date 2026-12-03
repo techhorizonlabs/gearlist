@@ -63,7 +63,22 @@ Run it on an up-to-date main. The clone the dates came from begins at commit 578
 - `/.well-known/mcp/server-card.json`: the same card, byte for byte. The MCP Server Card extension reserves `/mcp/server-card` and the AI Catalog points there, but isitagentready.com only looks under `/.well-known`.
 - `/api/search?q=`: the same search as JSON, with the same `category`, `limit` and `updated_since` parameters. `/openapi.json` describes it.
 
-The Worker reads `resources.json` and `.well-known/agent-skills/index.json` from the deployed files through the `ASSETS` binding, so the MCP server, the API and the page always describe the same deploy. It makes no other fetches, keeps no data and needs no secrets. The only state is the rate limit counter below, which Cloudflare keeps per IP address.
+The Worker reads `resources.json` and `.well-known/agent-skills/index.json` from the deployed files through the `ASSETS` binding, so the MCP server, the API and the page always describe the same deploy. It makes no other fetches and needs no secrets. It keeps two kinds of state: the rate limit counter below, which Cloudflare keeps per IP address, and the search log.
+
+### Search log
+
+Each `search_gear` or `kit_for_task` call on `/mcp` adds one row to the `search_log` table in the `SEARCH_LOG` D1 database, so we can see which searches find nothing. `site/worker/searchlog.mjs` writes it. A row holds only:
+
+- `day` and `hour`: the UTC date and hour of the call.
+- `tool`: `search_gear` or `kit_for_task`.
+- `query`: the query or task text as sent, trimmed, cut to 200 characters.
+- `result_count`, and `empty_result` (1 when there were no results).
+
+It stores nothing that identifies the caller: no IP address, user agent, session id, headers or exact time. Calls that fail validation, the other tools, `/api/search` and the Raft App are not logged.
+
+The insert runs after the answer through `ctx.waitUntil`, and every error is caught, so logging never changes or slows an answer. Without the binding (tests and other local runs) nothing is logged, and when the insert fails (for example in `wrangler dev` before the schema is applied to its local database) the answer is the same.
+
+A cron trigger in `wrangler.jsonc` runs `scheduled()` in `site/worker/index.mjs` daily at 03:17 UTC. It deletes rows whose `day` is more than 90 days ago, so query text is kept for at most 90 days. Weekly reporting is totals only: `site/sql/weekly_totals.sql` gives searches, empty results and the empty rate per tool and overall, and reads no query text. `site/sql/search_log.sql` is the table schema.
 
 Responses that the Worker passes through from `ASSETS` keep their `_headers` rules, including the page CSP. Responses that the Worker builds itself set their own security headers in `site/worker/http.mjs`.
 
@@ -85,8 +100,14 @@ To run the site locally, run `wrangler dev` in the `site` folder. If your Wrangl
 
 1. Build, then run the tests above.
 2. Check that the rate limit `namespace_id` in `wrangler.jsonc` (4271) is not used by another Worker on the account. Two Workers with the same id share counters.
-3. From the `site` folder, run `wrangler deploy`.
-4. Check the live site:
+3. The first time only, a human creates the search log database, puts its id in `wrangler.jsonc` in place of the `REPLACE-WITH-D1-DATABASE-ID-CREATED-BY-A-HUMAN` placeholder, and applies the schema. Do not deploy while the placeholder is there. From the `site` folder:
+
+```bash
+wrangler d1 create gearlist-search-log
+wrangler d1 execute gearlist-search-log --remote --file sql/search_log.sql
+```
+4. From the `site` folder, run `wrangler deploy`.
+5. Check the live site:
 
 ```bash
 curl -sI https://gearlist.build/ | grep -i -E "content-security-policy|^link|^vary"

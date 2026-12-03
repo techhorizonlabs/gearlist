@@ -15,6 +15,7 @@ import {
   skillsPayload, schemas, UPDATED_SINCE_DESCRIPTION, UPDATED_SINCE_SCHEMA,
 } from "./catalog.mjs";
 import { json, rateLimited, readBody, respond, sha256Hex } from "./http.mjs";
+import { logSearch } from "./searchlog.mjs";
 
 export const MODERN_VERSION = "2026-07-28";
 export const LEGACY_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
@@ -282,7 +283,7 @@ export function runTool(catalog, name, args) {
   return { value: name === "list_categories" ? categoriesPayload(catalog) : skillsPayload(catalog) };
 }
 
-async function callTool(params, env) {
+async function callTool(params, env, ctx) {
   const name = params.name;
   if (typeof name !== "string") throw new RpcError(INVALID_PARAMS, "params.name must be the tool name.");
   if (!TOOL_NAMES.includes(name)) {
@@ -293,7 +294,11 @@ async function callTool(params, env) {
     throw new RpcError(INVALID_PARAMS, "params.arguments must be an object.");
   }
   const out = runTool(await loadCatalog(env), name, args);
-  return out.error === undefined ? toolResult(out.value) : toolError(out.error);
+  if (out.error !== undefined) return toolError(out.error);
+  // Records the day, hour, tool, query text and result count, after the answer is sent.
+  // No caller details. See searchlog.mjs.
+  logSearch(env, ctx, name, out.value);
+  return toolResult(out.value);
 }
 
 async function listTools(params, env) {
@@ -329,7 +334,7 @@ function decodeHeader(value) {
   }
 }
 
-async function modern(method, params, meta, request, env) {
+async function modern(method, params, meta, request, env, ctx) {
   const header = request.headers.get("MCP-Protocol-Version");
   const version = meta ? meta[META_VERSION] : undefined;
   if (header === null) throw new RpcError(HEADER_MISMATCH, "The MCP-Protocol-Version header is missing.", 400);
@@ -340,7 +345,7 @@ async function modern(method, params, meta, request, env) {
       400,
     );
   }
-  if (LEGACY_VERSIONS.includes(header)) return legacy(method, params, env);
+  if (LEGACY_VERSIONS.includes(header)) return legacy(method, params, env, ctx);
   if (header !== MODERN_VERSION) {
     throw new RpcError(UNSUPPORTED_VERSION, "Unsupported protocol version", 400, {
       supported: SUPPORTED_VERSIONS,
@@ -370,14 +375,14 @@ async function modern(method, params, meta, request, env) {
   }
   if (method === "server/discover") return modernResult(await discover(env), true);
   if (method === "tools/list") return modernResult(await listTools(params, env), true);
-  if (method === "tools/call") return modernResult(await callTool(params, env), false);
+  if (method === "tools/call") return modernResult(await callTool(params, env, ctx), false);
   throw new RpcError(METHOD_NOT_FOUND, `Method not found: ${method}`, 404);
 }
 
-async function legacy(method, params, env) {
+async function legacy(method, params, env, ctx) {
   if (method === "ping") return {};
   if (method === "tools/list") return listTools(params, env);
-  if (method === "tools/call") return callTool(params, env);
+  if (method === "tools/call") return callTool(params, env, ctx);
   if (method === "server/discover") return modernResult(await discover(env), true);
   throw new RpcError(METHOD_NOT_FOUND, `Method not found: ${method}`);
 }
@@ -430,7 +435,7 @@ Entries are documentation-checked only. They were not installed, tested or secur
 `;
 }
 
-export async function handleMcp(request, env) {
+export async function handleMcp(request, env, ctx) {
   const method = request.method;
   if (method === "OPTIONS") return respond(null, 204, null, CORS);
   if (method === "GET" || method === "HEAD") {
@@ -519,9 +524,9 @@ export async function handleMcp(request, env) {
     if (message.method === "initialize") {
       result = await initialize(params, env);
     } else if ((meta && META_VERSION in meta) || (header !== null && !LEGACY_VERSIONS.includes(header))) {
-      result = await modern(message.method, params, meta, request, env);
+      result = await modern(message.method, params, meta, request, env, ctx);
     } else {
-      result = await legacy(message.method, params, env);
+      result = await legacy(message.method, params, env, ctx);
     }
     return rpcResult(id, result);
   } catch (err) {

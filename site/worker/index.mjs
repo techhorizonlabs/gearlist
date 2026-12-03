@@ -7,12 +7,15 @@
 //                       the same card, at the address agent-readiness checkers try
 //   /api/*              a small JSON search API
 //   /openapi.json       the OpenAPI description of that API
-// Read-only: no stored data, no secrets, and no fetches beyond the ASSETS binding.
-// The only state is the per-IP counter kept by the RATE_LIMITER binding.
+// Read-only for callers: no secrets, and no fetches beyond the ASSETS binding. State: the
+// per-IP counter kept by the RATE_LIMITER binding, and the search log in the SEARCH_LOG D1
+// database (day, hour, tool, query text, result count; no caller details), whose rows the
+// daily cron deletes after 90 days. See searchlog.mjs.
 
 import { NOTICE, SITE, REPO, UPDATED_SINCE_DESCRIPTION, UPDATED_SINCE_SCHEMA, loadCatalog, parseSearchArgs, searchPayload, schemas } from "./catalog.mjs";
 import { SERVER_INFO, handleMcp, handleServerCard } from "./mcp.mjs";
 import { addVary, json, rateLimited, respond } from "./http.mjs";
+import { purgeOld } from "./searchlog.mjs";
 
 // The card's own address is /mcp/server-card, the location the MCP Server Card extension
 // (SEP-2127) reserves, and the AI Catalog points there. isitagentready.com looks for a card only
@@ -176,10 +179,10 @@ export function openApi(catalog) {
   };
 }
 
-async function route(request, env, url) {
+async function route(request, env, url, ctx) {
   const path = url.pathname;
   if (path === "/") return homepage(request, env);
-  if (path === "/mcp" || path === "/mcp/") return handleMcp(request, env);
+  if (path === "/mcp" || path === "/mcp/") return handleMcp(request, env, ctx);
   if (path === "/mcp/server-card" || path === SERVER_CARD_ALIAS) return handleServerCard(request);
   if (path === "/api/search") return apiSearch(request, env, url);
   if (path.startsWith("/api/")) {
@@ -196,11 +199,11 @@ async function route(request, env, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     let response;
     try {
-      response = await route(request, env, url);
+      response = await route(request, env, url, ctx);
     } catch {
       response = json({ error: "Internal error. Try again shortly." }, 500, { "Cache-Control": "no-store" });
     }
@@ -210,5 +213,13 @@ export default {
       response.headers.set("X-Robots-Tag", "noindex");
     }
     return response;
+  },
+
+  // The daily cron in wrangler.jsonc. Deletes search log rows more than 90 days old.
+  // Without the SEARCH_LOG binding it does nothing. A failure is left to throw, so the
+  // cron run shows as failed in the Worker's logs.
+  async scheduled(controller, env) {
+    const now = new Date(controller && controller.scheduledTime ? controller.scheduledTime : Date.now());
+    await purgeOld(env, now);
   },
 };

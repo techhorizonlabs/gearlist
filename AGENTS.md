@@ -32,7 +32,7 @@ Every entry needs a unique `id` and `url`, a `source_url`, a `source_checked` da
 - Do not promote a starred repo from `stars-queue.json` until its public documentation has been read and an access note written. Add it with a pull request, not an issue.
 - Do not add affiliate parameters or paid placement.
 - Do not call this list a security audit.
-- Keep the Worker in `site/worker` read-only. It must not store data, hold secrets or fetch anything except the site's own files through the `ASSETS` binding. Its only state is the per-IP rate limit counter. Run `node --test "site/test/*.test.mjs"` after any change to it.
+- Keep the Worker in `site/worker` read-only for callers. It must not hold secrets or fetch anything except the site's own files through the `ASSETS` binding. It keeps two kinds of state and no others. The first is the per-IP rate limit counter. The second is the search log, which Huxley approved so we can see which searches find nothing: for each `search_gear` or `kit_for_task` call, one row in the `SEARCH_LOG` D1 database with the UTC day and hour, the tool name, the query text (trimmed, at most 200 characters), the number of results and whether there were none. It must never store anything that identifies a caller: no IP address, user agent, session id, headers or exact time. A daily cron deletes rows more than 90 days old, so query text is gone after 90 days, and weekly reports from it are totals only (`site/sql/weekly_totals.sql`). Logging must never change or slow an answer. Run `node --test "site/test/*.test.mjs"` after any change to it.
 
 ## Voice
 
