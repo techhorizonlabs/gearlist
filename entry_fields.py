@@ -8,7 +8,8 @@
 
 All five are optional. `connect` is reference text: its commands and URLs are not instructions
 for Gearlist or a caller to run. `auth` names the credential type or environment variable, never a
-value; check() refuses text that looks like a key or token in `auth` or `connect`. `access_notes` stays for caveats only: what the tool can reach, what it
+value; check() refuses text that looks like a key or token in any of the five, and any URL with
+a user name, a password or a credential-like query parameter. `access_notes` stays for caveats only: what the tool can reach, what it
 stores, what it costs you in risk. Search indexes keep the short set of fields; these appear in
 the full body (llms-full.txt, the entry page and its Markdown copy) and in get_gear.
 
@@ -17,6 +18,7 @@ the full body (llms-full.txt, the entry page and its Markdown copy) and in get_g
 """
 import math
 import re
+from urllib.parse import parse_qsl, urlsplit
 
 # key: (label, kind, most items, longest item)
 FIELDS = {
@@ -41,7 +43,6 @@ SECRET_SHAPES = [
     (re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}"), "a Slack token"),
     (re.compile(r"\bAIza[0-9A-Za-z_-]{30,}"), "a Google API key"),
     (re.compile(r"(?i)\bbearer\s+(?!YOUR_|<)[A-Za-z0-9._~+/=-]{12,}"), "a bearer token"),
-    (re.compile(r"(?i)[?&](?:api[_-]?key|key|token|access[_-]?token|secret|password)=(?!YOUR_|<)[^&\s]{6,}"), "a key in a URL"),
 ]
 # Slashes and hyphens split runs, so a model id such as org/Model-4-1T-A52B is not one token.
 TOKEN_RUN = re.compile(r"[A-Za-z0-9_+=]{32,}")
@@ -69,24 +70,79 @@ def looks_like_secret(text):
     return None
 
 
-def _text_problems(name, key, text, limit):
-    problems = []
+# Query or fragment parameter names that carry a credential. Matched without case.
+CREDENTIAL_PARAMS = {
+    "key", "api_key", "apikey", "token", "access_token", "auth", "secret", "password", "pass", "sig",
+    "signature", "client_secret", "session",
+}
+CREDENTIAL_PARTS = ("key", "token", "secret", "password")
+HOSTNAME = re.compile(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
+# Any URL inside free text, such as a connect command.
+URL_IN_TEXT = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s'\"<>]+")
+
+
+def _credential_param(name):
+    name = name.strip().lower()
+    return name in CREDENTIAL_PARAMS or any(part in name for part in CREDENTIAL_PARTS)
+
+
+def url_problem(url, https_only=False):
+    """Why a URL may not be published, or None. Never quotes the URL."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+        parts.port  # raises on a bad port
+    except ValueError:
+        return "is not a valid URL"
+    if https_only and parts.scheme != "https":
+        return "must use https"
+    if "@" in parts.netloc:
+        return "has a user name or password before the host; leave credentials out"
+    if https_only and (not host or host == "localhost" or not HOSTNAME.fullmatch(host)):
+        return "needs a public host name with a dot, not localhost or an IP address"
+    for section in (parts.query, parts.fragment):
+        for name, _ in parse_qsl(section, keep_blank_values=True):
+            if _credential_param(name):
+                return "has a query parameter whose name looks like a credential; leave it out"
+    return None
+
+
+def _item_problems(where, text, limit, key):
+    """Problems with one text item. `where` names the entry, field and item, never the text."""
     if not isinstance(text, str):
-        return [f"{name}: {key} must be text, not {type(text).__name__}: {ascii(text)}"]
+        return [f"{where} must be text, not {type(text).__name__}"]
+    problems = []
     if not text.strip():
-        problems.append(f"{name}: {key} has an empty item")
+        problems.append(f"{where} is empty")
     elif text != text.strip():
-        problems.append(f"{name}: {key} item {ascii(text)} has spaces at an end")
+        problems.append(f"{where} has spaces at an end")
     if NOT_ONE_LINE.search(text):
-        problems.append(f"{name}: {key} item {ascii(text)} must be one line of text")
+        problems.append(f"{where} must be one line of text")
     if len(text) > limit:
-        problems.append(f"{name}: {key} item {ascii(text[:40])}... is {len(text)} characters, over {limit}")
+        problems.append(f"{where} is {len(text)} characters, over {limit}")
     if DASHES.search(text):
-        problems.append(f"{name}: {key} item {ascii(text)} has an en or em dash; use a comma, colon or full stop")
+        problems.append(f"{where} has an en or em dash; use a comma, colon or full stop")
+    what = looks_like_secret(text)
+    if what:
+        problems.append(f"{where} seems to hold {what}. Name the credential or its environment variable, never its value")
+    if key == "links":
+        if not URL.fullmatch(text):
+            problems.append(f"{where} must be one https URL with no spaces")
+        else:
+            why = url_problem(text, https_only=True)
+            if why:
+                problems.append(f"{where} {why}")
+    else:
+        for found in URL_IN_TEXT.findall(text):
+            why = url_problem(found)
+            if why:
+                problems.append(f"{where} holds a URL that {why}")
     return problems
 
 
 def check(entries):
+    """Problems with the optional fields. Each names the entry id, the field and the item number
+    (from 1), and never repeats the field's text, which may hold a secret."""
     problems = []
     for e in entries:
         name = e.get("id", "?")
@@ -94,33 +150,29 @@ def check(entries):
             if key not in e:
                 continue
             value = e[key]
-            if key in ("auth", "connect"):
-                for item in (value if isinstance(value, list) else [value]):
-                    what = looks_like_secret(item) if isinstance(item, str) else None
-                    if what:
-                        problems.append(
-                            f"{name}: {key} seems to hold {what}. Name the credential or its environment "
-                            "variable, never its value"
-                        )
             if kind == "text":
-                problems += _text_problems(name, key, value, limit)
+                problems += _item_problems(f"{name}: {key}", value, limit, key)
                 continue
             if not isinstance(value, list) or not value:
                 problems.append(f"{name}: {key} must be a non-empty list of text items")
                 continue
             if len(value) > most:
                 problems.append(f"{name}: {key} has {len(value)} items, over {most}")
-            for item in value:
-                problems += _text_problems(name, key, item, limit)
-            texts = [v for v in value if isinstance(v, str)]
-            if len({v.strip().lower() for v in texts}) != len(texts):
-                problems.append(f"{name}: {key} repeats an item")
-            if key == "links":
-                for link in texts:
-                    if not URL.fullmatch(link):
-                        problems.append(f"{name}: links item {ascii(link)} must be one https URL")
-                    elif link.rstrip("/") == str(e.get("url", "")).rstrip("/"):
-                        problems.append(f"{name}: links item {link} repeats url; the canonical link stays in url only")
+            seen = {}
+            for i, item in enumerate(value, 1):
+                where = f"{name}: {key} item {i}"
+                problems += _item_problems(where, item, limit, key)
+                if not isinstance(item, str):
+                    continue
+                norm = item.strip().lower()
+                if key == "links":
+                    norm = norm.rstrip("/")
+                    if norm == str(e.get("url", "")).strip().lower().rstrip("/"):
+                        problems.append(f"{where} repeats url; the canonical link stays in url only")
+                if norm in seen:
+                    problems.append(f"{where} repeats item {seen[norm]}")
+                else:
+                    seen[norm] = i
     return problems
 
 

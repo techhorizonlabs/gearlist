@@ -57,7 +57,7 @@ class CheckTest(unittest.TestCase):
         for fields, pattern in [
             ({"tasks": "one task"}, "tasks must be a non-empty list"),
             ({"tasks": []}, "tasks must be a non-empty list"),
-            ({"connect": [3]}, "connect must be text"),
+            ({"connect": [3]}, "connect item 1 must be text, not int"),
             ({"links": None}, "links must be a non-empty list"),
             ({"cost": ["Free"]}, "cost must be text"),
             ({"auth": 0}, "auth must be text"),
@@ -66,7 +66,7 @@ class CheckTest(unittest.TestCase):
             self.assertTrue(any(pattern in p for p in found), (fields, found))
 
     def test_empty_and_untidy_text(self):
-        self.assertIn("fixture: cost has an empty item", problems(cost="  "))
+        self.assertIn("fixture: cost is empty", problems(cost="  "))
         self.assertTrue(any("spaces at an end" in p for p in problems(auth=" key ")))
         self.assertTrue(any("one line of text" in p for p in problems(tasks=["two\nlines"])))
         self.assertTrue(any("en or em dash" in p for p in problems(cost="Free \u2014 then paid")))
@@ -78,13 +78,30 @@ class CheckTest(unittest.TestCase):
         self.assertTrue(any("over 600" in p for p in problems(auth="x" * 601)))
         self.assertTrue(any("11 items, over 10" in p for p in problems(tasks=[f"task {i}" for i in range(11)])))
         self.assertTrue(any("9 items, over 8" in p for p in problems(connect=[f"cmd {i}" for i in range(9)])))
-        self.assertTrue(any("repeats an item" in p for p in problems(tasks=["Same task", "same task"])))
+        self.assertIn("fixture: tasks item 2 repeats item 1", problems(tasks=["Same task", "same task"]))
 
     def test_links(self):
-        self.assertTrue(any("must be one https URL" in p for p in problems(links=["http://example.com/docs"])))
-        self.assertTrue(any("must be one https URL" in p for p in problems(links=["https://a.example b"])))
-        self.assertTrue(any("repeats url" in p for p in problems(links=["https://example.com"])))
-        self.assertTrue(any("repeats an item" in p for p in problems(links=["https://a.example/", "https://a.example/"])))
+        self.assertIn("fixture: links item 1 must be one https URL with no spaces", problems(links=["http://example.com/docs"]))
+        self.assertIn("fixture: links item 1 must be one https URL with no spaces", problems(links=["https://a.example b"]))
+        self.assertIn("fixture: links item 1 repeats url; the canonical link stays in url only", problems(links=["https://example.com"]))
+        self.assertIn("fixture: links item 2 repeats item 1", problems(links=["https://a.example/", "https://a.example"]))
+        for bad, why in [
+            ("https://localhost/docs", "public host name"),
+            ("https://127.0.0.1/docs", "public host name"),
+            ("https://[::1]/docs", "public host name"),
+            ("https://intranet/docs", "public host name"),
+            ("https://user@example.org/docs", "user name or password"),
+            ("https://user:pass@example.org/docs", "user name or password"),
+            ("https://example.org/docs?apikey=x", "credential"),
+            ("https://example.org/docs?Access_Token=x", "credential"),
+            ("https://example.org/docs?sig=x&page=2", "credential"),
+            ("https://example.org/docs?my_secret_value=x", "credential"),
+            ("https://example.org/docs#access_token=x", "credential"),
+            ("https://example.org:99999/docs", "not a valid URL"),
+        ]:
+            found = problems(links=[bad])
+            self.assertTrue(any(why in p for p in found), (bad, found))
+        self.assertEqual(problems(links=["https://www.firecrawl.dev/pricing", "https://docs.example.org/a?page=2#setup"]), [])
 
 
 class SecretTest(unittest.TestCase):
@@ -96,11 +113,21 @@ class SecretTest(unittest.TestCase):
             ("auth", "xoxb-1234567890-abcdefghij"),
             ("auth", "AIzaSyA1234567890abcdefghijklmnopqrstu"),
             ("connect", ["curl -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9abc' https://api.example.com"]),
-            ("connect", ["https://mcp.example.com/sse?api_key=abc123def456"]),
             ("connect", ["fixture login 9f8a7c6b5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0aZZ"]),
+            ("tasks", ["Rotate sk-proj-abcdefghijklmnop1234"]),
+            ("cost", "Paid with key ghp_abcdefghijklmnopqrstuvwxyz0123"),
         ]:
             found = problems(**{key: value})
-            self.assertTrue(any("never its value" in p and f"fixture: {key} seems to hold" in p for p in found), (value, found))
+            self.assertTrue(any("never its value" in p and "seems to hold" in p for p in found), (value, found))
+        for key, value in [
+            ("connect", ["npx tool --url https://mcp.example.com/sse?api_key=abc"]),
+            ("connect", ["git clone https://user:pw@git.example.com/repo"]),
+            ("cost", "Pricing at https://example.com/p?token=abc"),
+            ("auth", "Sign in at https://example.com/login?session=abc"),
+            ("tasks", ["Read https://example.com/x?password=abc"]),
+        ]:
+            found = problems(**{key: value})
+            self.assertTrue(any("holds a URL that" in p for p in found), (value, found))
 
     def test_names_placeholders_ids_and_digests_pass(self):
         self.assertEqual(problems(
@@ -109,14 +136,29 @@ class SecretTest(unittest.TestCase):
                 "claude mcp add --transport http linear https://mcp.linear.app/mcp",
                 "npx -y @modelcontextprotocol/server-github",
                 "curl -H 'Authorization: Bearer YOUR_API_KEY' https://api.example.com/v1",
-                "https://gateway.example.com/?token=YOUR_GATEWAY_TOKEN",
                 "ollama run mistralai/Mistral-Large-4-1T-A52B",
                 "docker pull ghcr.io/example/app@sha256:8da1f38838119864e593e9e591355dd53b5d407e4a7383aac68f095efdac1ad5",
             ],
         ), [])
 
-    def test_other_fields_are_not_scanned_for_secrets(self):
-        self.assertEqual(problems(tasks=["Rotate an sk-proj-abcdefghijklmnop1234 style key"]), [])
+    def test_env_var_names_pass_in_every_field(self):
+        self.assertEqual(problems(auth="Needs FIRECRAWL_API_KEY.", cost="See https://www.firecrawl.dev/pricing",
+                                  tasks=["Set FIRECRAWL_API_KEY then scrape a site"]), [])
+
+    def test_diagnostics_never_repeat_the_value(self):
+        marker = "NONSECRET_FIXTURE_VALUE"
+        found = problems(
+            tasks=[f" {marker} ", marker * 20, 7],
+            connect=[f"  npx tool https://mcp.example.com/sse?token={marker}", f"{marker}\n"],
+            cost=f"{marker} \u2014 " + "x" * 700,
+            auth=f" Bearer {marker}xyz ",
+            links=[f"https://example.org/p?api_key={marker}", f"https://{marker}:{marker}@example.org/",
+                   f"http://{marker}.example", f"https://{marker}"],
+        )
+        self.assertGreater(len(found), 10)
+        for p in found:
+            self.assertNotIn(marker, p)
+            self.assertNotIn(marker.lower(), p.lower())
 
 
 class BuildRefusesBadDataTest(unittest.TestCase):
@@ -181,7 +223,7 @@ class BuildRefusesBadDataTest(unittest.TestCase):
         first = json.loads((ROOT / "resources.json").read_text())["resources"][0]["id"]
         out, _ = self.run_build(lambda e: e.update(links=["http://insecure.example"]))
         self.assertNotEqual(out.returncode, 0)
-        self.assertIn(f"{first}: links item 'http://insecure.example' must be one https URL", out.stderr)
+        self.assertIn(f"{first}: links item 1 must be one https URL with no spaces", out.stderr)
 
     def test_good_fields_build_and_show_in_llms_full(self):
         def add(e):
@@ -190,6 +232,64 @@ class BuildRefusesBadDataTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("Tasks it suits: Turn meeting audio into notes; Summarise a podcast episode\n", full)
         self.assertIn("More official links: https://example.com/pricing; https://github.com/example/fixture\n", full)
+
+
+MARKER = "NONSECRET_FIXTURE_VALUE"
+
+
+def sage_fixture(e):
+    e.update(
+        links=[f"https://example.org/docs?api_key={MARKER}", f"https://{MARKER}:{MARKER}@example.org/"],
+        connect=[f"  npx fixture-mcp --url https://mcp.example.org/sse?token={MARKER}"],
+    )
+
+
+class BothEntryPointsRefuseTest(unittest.TestCase):
+    """build.py and site/build_site.py both refuse SAGE's fixture, say why without the value, and
+    write nothing that holds it."""
+
+    def files_holding(self, folder, skip):
+        return [p for p in Path(folder).rglob("*") if p.is_file() and p not in skip and MARKER.encode() in p.read_bytes()]
+
+    def test_build_py(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            for name in ("build.py", "added_dates.py", "specs.py", "guides.py", "builds.py", "entry_fields.py",
+                         "stars-queue.json", "guides.json", "builds.json"):
+                shutil.copy(ROOT / name, tmp / name)
+            data = json.loads((ROOT / "resources.json").read_text())
+            sage_fixture(data["resources"][0])
+            (tmp / "resources.json").write_text(json.dumps(data))
+            out = subprocess.run([sys.executable, "build.py"], cwd=tmp, capture_output=True, text=True)
+            self.assertNotEqual(out.returncode, 0)
+            first = data["resources"][0]["id"]
+            for why in ("links item 1 has a query parameter", "links item 2 has a user name or password",
+                        "connect item 1 has spaces at an end", "connect item 1 holds a URL that has a query parameter"):
+                self.assertIn(f"{first}: {why}", out.stderr)
+            self.assertNotIn(MARKER, out.stderr + out.stdout)
+            self.assertEqual(self.files_holding(tmp, {tmp / "resources.json"}), [])
+            for name in ("README.md", "llms.txt", "llms-full.txt"):
+                self.assertFalse((tmp / name).exists(), f"{name} was not written")
+
+    def test_build_site_py(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            data = json.loads((ROOT / "resources.json").read_text())
+            sage_fixture(data["resources"][0])
+            (tmp / "resources.json").write_text(json.dumps(data))
+            saved = build_site.ROOT, build_site.DIST
+            build_site.ROOT, build_site.DIST = tmp, tmp / "dist"
+            try:
+                with self.assertRaises(SystemExit) as stop:
+                    build_site.main()
+            finally:
+                build_site.ROOT, build_site.DIST = saved
+            message = str(stop.exception.code)
+            # build_site.py names the first problem and counts the rest.
+            self.assertIn(f"{data['resources'][0]['id']}: connect item 1 has spaces at an end (3 more like this.)", message)
+            self.assertNotIn(MARKER, message)
+            self.assertFalse((tmp / "dist").exists(), "no site was written")
+            self.assertEqual(self.files_holding(tmp, {tmp / "resources.json"}), [])
 
 
 class WhereTheFieldsShowTest(unittest.TestCase):
