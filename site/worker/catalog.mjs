@@ -144,15 +144,35 @@ function categoryList(catalog) {
   return catalog.categories.map((c) => c.name).join(", ");
 }
 
+// The fields updated_since compares with. An entry passes when either date is on or after it.
+export const UPDATED_FIELDS = ["source_checked", "added"];
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+// True when `value` is a real calendar date written YYYY-MM-DD.
+export function isDate(value) {
+  const m = typeof value === "string" ? DATE.exec(value) : null;
+  if (!m) return false;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]);
+}
+
+// True when the entry's source_checked or added date is on or after `since` (YYYY-MM-DD).
+// Dates in this form sort as text, so a string comparison is enough.
+export function updatedSince(entry, since) {
+  return UPDATED_FIELDS.some((key) => typeof entry[key] === "string" && entry[key] >= since);
+}
+
 // Checks search arguments. Returns { value } or { error } with a plain message.
 // `strict` rejects unknown keys (MCP); the HTTP API ignores extra query parameters.
 export function parseSearchArgs(catalog, args, strict) {
   if (args === null || typeof args !== "object" || Array.isArray(args)) {
-    return { error: "Arguments must be an object with query, and optionally category and limit." };
+    return { error: "Arguments must be an object with query, and optionally category, limit and updated_since." };
   }
   if (strict) {
-    const extra = Object.keys(args).filter((k) => !["query", "category", "limit"].includes(k));
-    if (extra.length) return { error: `Unknown argument: ${extra[0]}. search_gear accepts query, category and limit.` };
+    const extra = Object.keys(args).filter((k) => !["query", "category", "limit", "updated_since"].includes(k));
+    if (extra.length) {
+      return { error: `Unknown argument: ${extra[0]}. search_gear accepts query, category, limit and updated_since.` };
+    }
   }
   const query = args.query === undefined ? "" : args.query;
   if (typeof query !== "string") return { error: "query must be a string." };
@@ -170,8 +190,15 @@ export function parseSearchArgs(catalog, args, strict) {
     }
     limit = args.limit;
   }
-  if (!query.trim() && !category) return { error: "Give a query, a category, or both." };
-  return { value: { query: query.trim(), category, limit } };
+  let since = null;
+  if (args.updated_since !== undefined && args.updated_since !== null && args.updated_since !== "") {
+    if (!isDate(args.updated_since)) {
+      return { error: "updated_since must be a real date written YYYY-MM-DD, for example 2026-11-01." };
+    }
+    since = args.updated_since;
+  }
+  if (!query.trim() && !category && !since) return { error: "Give a query, a category or an updated_since date." };
+  return { value: { query: query.trim(), category, limit, since } };
 }
 
 // search_gear matches a word anywhere in a field.
@@ -218,8 +245,10 @@ function byRank(a, b) {
 
 // Entries that match every word come first, best score first. When there are
 // fewer of those than `limit`, entries that match some of the words fill the rest.
-export function search(catalog, { query, category, limit }) {
-  const pool = category ? catalog.entries.filter((item) => item.entry.category === category.name) : catalog.entries;
+export function search(catalog, { query, category, limit, since }) {
+  const pool = catalog.entries.filter(
+    (item) => (!category || item.entry.category === category.name) && (!since || updatedSince(item.entry, since)),
+  );
   const terms = words(query);
   if (!terms.length) {
     const results = pool.slice(0, limit).map((item) => item.entry);
@@ -242,6 +271,7 @@ export function searchPayload(catalog, args) {
   const found = search(catalog, args);
   const payload = { notice: NOTICE, catalog_updated: catalog.updated, query: args.query };
   if (args.category) payload.category = args.category.name;
+  if (args.since) payload.updated_since = args.since;
   payload.match = found.match;
   payload.full_matches = found.full;
   payload.total_matches = found.total;
@@ -698,6 +728,10 @@ export function schemas(catalog) {
         catalog_updated: str(),
         query: str(),
         category: str(),
+        updated_since: str(
+          "The updated_since date given, when there was one. Every result has a source_checked or added date on " +
+            "or after it.",
+        ),
         match: {
           type: "string",
           enum: ["all", "partial", "none"],

@@ -85,6 +85,7 @@ async function apiSearch(request, env, url) {
   const args = {
     query: p.get("q") ?? "",
     category: p.get("category") ?? undefined,
+    updated_since: p.get("updated_since") ?? undefined,
     limit: limit === null ? undefined : /^\d{1,3}$/.test(limit) ? Number(limit) : NaN,
   };
   const catalog = await loadCatalog(env);
@@ -125,7 +126,7 @@ export function openApi(catalog) {
             {
               name: "q",
               in: "query",
-              description: "Words to look for. May be empty when category is set.",
+              description: "Words to look for. May be empty when category or updated_since is set.",
               schema: { type: "string", maxLength: 200 },
             },
             {
@@ -139,6 +140,14 @@ export function openApi(catalog) {
               in: "query",
               description: "How many entries to return.",
               schema: { type: "integer", minimum: 1, maximum: 50, default: 10 },
+            },
+            {
+              name: "updated_since",
+              in: "query",
+              description:
+                "Optional. A date written YYYY-MM-DD. Returns only entries whose source_checked or added date is on " +
+                "or after it.",
+              schema: { type: "string", format: "date", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
             },
           ],
           responses: {
