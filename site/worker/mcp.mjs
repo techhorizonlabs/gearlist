@@ -10,8 +10,9 @@
 // Spec: https://modelcontextprotocol.io/specification/2026-07-28
 
 import {
-  MAX_ID, MAX_QUERY, MAX_STACK, NOTICE, SITE, REPO, STACK_LIMIT, loadCatalog, parseSearchArgs, searchPayload,
-  lookup, gearPayload, parseStackArgs, stackPayload, categoriesPayload, skillsPayload, schemas,
+  KIT_LIMIT, MAX_ID, MAX_KIT, MAX_QUERY, MAX_STACK, NOTICE, SITE, REPO, STACK_LIMIT, loadCatalog, parseSearchArgs,
+  searchPayload, lookup, gearPayload, parseKitArgs, kitPayload, parseStackArgs, stackPayload, categoriesPayload,
+  skillsPayload, schemas,
 } from "./catalog.mjs";
 import { json, rateLimited, readBody, respond, sha256Hex } from "./http.mjs";
 
@@ -71,9 +72,10 @@ function methodNotAllowed(message) {
 export function instructions(catalog) {
   return (
     `Gearlist is a read-only catalog of ${catalog.entries.length} source-checked AI agent tools, MCP servers ` +
-    "and skills, maintained by Tech Horizon Labs. Use search_gear to find entries, get_gear to read one, " +
-    "list_categories for the groups, list_skills for the skills in the Gearlist repository and recommend_stack " +
-    "for a short set of entries for one job. " +
+    "and skills, maintained by Tech Horizon Labs. Start with kit_for_task: describe the task in plain words and " +
+    "it returns a short kit of matching entries and the get_gear calls to make next. Use search_gear to find " +
+    "entries by words, get_gear to read one, list_categories for the groups, list_skills for the skills in the " +
+    "Gearlist repository and recommend_stack for a set of entries spread across groups for one job. " +
     NOTICE
   );
 }
@@ -87,6 +89,42 @@ export function toolList(catalog) {
     name, title, description, inputSchema, outputSchema, annotations: { title, ...READ_ONLY },
   });
   return [
+    tool(
+      "kit_for_task",
+      "Get a Gearlist kit for a task",
+      "Call this first. Describe a task in plain words and get a short kit of the Gearlist entries (tools, MCP " +
+        "servers, skills and more) that best match it, each with its id, link, group, kind, where the task's words " +
+        "appear in it and its access notes, plus the get_gear calls to make next. It sits in front of search_gear " +
+        "and get_gear: use search_gear only when the kit misses what you need. Matches are on words, so check each " +
+        "entry suits the task before suggesting it.",
+      {
+        type: "object",
+        properties: {
+          task: {
+            type: "string",
+            maxLength: MAX_QUERY,
+            description:
+              "The task in plain words, for example 'scrape a website into markdown for my agent'. Common words " +
+              "such as 'my' or 'the' are ignored.",
+          },
+          limit: {
+            type: "integer",
+            minimum: 1,
+            maximum: MAX_KIT,
+            default: KIT_LIMIT,
+            description: `How many entries to return, from 1 to ${MAX_KIT}. Default ${KIT_LIMIT}.`,
+          },
+          category: {
+            type: "string",
+            enum: s.categoryNames,
+            description: "Optional. Limit the kit to one category. list_categories gives the names and counts.",
+          },
+        },
+        required: ["task"],
+        additionalProperties: false,
+      },
+      s.kit,
+    ),
     tool(
       "search_gear",
       "Search Gearlist",
@@ -204,13 +242,17 @@ function unknownArgument(args, allowed, tool) {
   return `Unknown argument: ${extra[0]}. ${tool} ${takes}.`;
 }
 
-export const TOOL_NAMES = ["search_gear", "get_gear", "list_categories", "list_skills", "recommend_stack"];
+export const TOOL_NAMES = ["kit_for_task", "search_gear", "get_gear", "list_categories", "list_skills", "recommend_stack"];
 
 // What each tool does with its arguments, shared by this MCP server and the Raft App in
 // raft-app/, so both give the same answer for the same input. `args` must already be a
 // plain object and `name` one of TOOL_NAMES. Returns { value } with the structured
 // result, or { error } with a plain message. An unknown get_gear id also sets `missing`.
 export function runTool(catalog, name, args) {
+  if (name === "kit_for_task") {
+    const parsed = parseKitArgs(catalog, args);
+    return parsed.error ? { error: parsed.error } : { value: kitPayload(catalog, parsed.value) };
+  }
   if (name === "search_gear") {
     const parsed = parseSearchArgs(catalog, args, true);
     return parsed.error ? { error: parsed.error } : { value: searchPayload(catalog, parsed.value) };
@@ -372,7 +414,7 @@ function info() {
 
 This is the read-only MCP endpoint for Gearlist, a source-checked catalog of AI agent tools, MCP servers and skills by Tech Horizon Labs. It speaks MCP over Streamable HTTP, so send JSON-RPC requests here with POST. It needs no sign-in and changes nothing.
 
-Tools: search_gear, get_gear, list_categories, list_skills, recommend_stack.
+Tools: kit_for_task (start here), search_gear, get_gear, list_categories, list_skills, recommend_stack.
 
 Add it to Claude Code:
   claude mcp add --transport http gearlist ${MCP_URL}

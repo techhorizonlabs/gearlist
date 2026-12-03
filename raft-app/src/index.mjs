@@ -4,7 +4,7 @@
 //   /.well-known/raft-agent-manifest.json   agent behaviour manifest
 //   /login/raft/callback                    Login with Raft callback, agents only
 //   /api/raft/context                       get_session_context
-//   /api/raft/actions/<name>                the five Gearlist tools
+//   /api/raft/actions/<name>                the six Gearlist tools
 //
 // Every action needs a session cookie from the callback, and Raft must still confirm
 // (at most 60 seconds ago) that the app is available to that agent on its server.

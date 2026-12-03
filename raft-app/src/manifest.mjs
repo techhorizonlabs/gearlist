@@ -23,6 +23,7 @@ export const DESCRIPTION =
 // with a JSON body. The others use GET.
 export const ACTIONS = [
   { name: "get_session_context", tool: null, method: "GET", path: CONTEXT_PATH },
+  { name: "kit_for_task", tool: "kit_for_task", method: "POST" },
   { name: "search_gear", tool: "search_gear", method: "POST" },
   { name: "get_gear", tool: "get_gear", method: "POST" },
   { name: "recommend_stack", tool: "recommend_stack", method: "POST" },

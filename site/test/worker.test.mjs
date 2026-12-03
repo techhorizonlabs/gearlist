@@ -241,15 +241,18 @@ describe("MCP lifecycle (legacy handshake)", () => {
   test("a request without the version header is served as 2025-03-26", async () => {
     const { res, json } = await legacy("tools/list", undefined, null);
     assert.equal(res.status, 200);
-    assert.equal(json.result.tools.length, 5);
+    assert.equal(json.result.tools.length, 6);
   });
 });
 
 describe("tools/list", () => {
-  test("lists five read-only tools in a fixed order", async () => {
+  test("lists six read-only tools in a fixed order, kit_for_task first", async () => {
     const { json } = await legacy("tools/list");
     const tools = json.result.tools;
-    assert.deepEqual(tools.map((t) => t.name), ["search_gear", "get_gear", "list_categories", "list_skills", "recommend_stack"]);
+    assert.deepEqual(
+      tools.map((t) => t.name),
+      ["kit_for_task", "search_gear", "get_gear", "list_categories", "list_skills", "recommend_stack"],
+    );
     for (const t of tools) {
       assert.equal(t.annotations.readOnlyHint, true);
       assert.equal(t.annotations.destructiveHint, false);
@@ -257,13 +260,22 @@ describe("tools/list", () => {
       assert.equal(t.outputSchema.type, "object");
       assert.ok(t.description.length > 20);
     }
-    const search = tools[0].inputSchema;
+    const kitTool = tools[0];
+    assert.match(kitTool.description, /^Call this first\./, "kit_for_task says it is the first call");
+    assert.match(kitTool.description, /in front of search_gear and get_gear/);
+    assert.deepEqual(kitTool.inputSchema.required, ["task"]);
+    assert.equal(kitTool.inputSchema.properties.task.maxLength, 200);
+    assert.equal(kitTool.inputSchema.properties.limit.maximum, 10);
+    assert.equal(kitTool.inputSchema.properties.limit.default, 5);
+    assert.deepEqual(kitTool.inputSchema.properties.category.enum, [...new Set(records.resources.map((e) => e.category))]);
+    assert.equal(kitTool.inputSchema.additionalProperties, false);
+    const search = tools[1].inputSchema;
     assert.deepEqual(search.required, ["query"]);
     assert.equal(search.properties.limit.maximum, 50);
     assert.equal(search.properties.limit.default, 10);
     const categories = [...new Set(records.resources.map((e) => e.category))];
     assert.deepEqual(search.properties.category.enum, categories);
-    const stack = tools[4];
+    const stack = tools[5];
     assert.deepEqual(stack.inputSchema.required, ["job"]);
     assert.equal(stack.inputSchema.properties.limit.maximum, 10);
     assert.equal(stack.inputSchema.properties.limit.default, 6);
@@ -285,7 +297,7 @@ describe("tools/call", () => {
     assert.equal(result.isError, false);
     assertNotice(result);
     const data = result.structuredContent;
-    conforms(list[0].outputSchema, data, "search_gear");
+    conforms(list[1].outputSchema, data, "search_gear");
     assert.deepEqual(JSON.parse(result.content[1].text), data, "text block is the serialised structured content");
     assert.equal(data.notice, NOTICE);
     assert.equal(data.match, "all");
@@ -365,7 +377,7 @@ describe("tools/call", () => {
     const result = await tool("get_gear", { id: want.id });
     assert.equal(result.isError, false);
     assertNotice(result);
-    conforms(list[1].outputSchema, result.structuredContent, "get_gear");
+    conforms(list[2].outputSchema, result.structuredContent, "get_gear");
     assert.deepEqual(result.structuredContent.entry, want);
   });
 
@@ -373,7 +385,7 @@ describe("tools/call", () => {
     const list = (await legacy("tools/list")).json.result.tools;
     for (const want of records.resources) {
       const data = (await tool("get_gear", { id: want.id })).structuredContent;
-      conforms(list[1].outputSchema, data, `get_gear ${want.id}`);
+      conforms(list[2].outputSchema, data, `get_gear ${want.id}`);
       const expected = {};
       for (const key of ["source_checked", "source_url", "verification", "access_notes", "licence"]) {
         if (typeof want[key] === "string" && want[key].trim()) expected[key] = want[key];
@@ -440,7 +452,7 @@ describe("tools/call", () => {
     const result = await tool("list_categories", {});
     assertNotice(result);
     const data = result.structuredContent;
-    conforms(list[2].outputSchema, data, "list_categories");
+    conforms(list[3].outputSchema, data, "list_categories");
     assert.equal(data.total_entries, records.resources.length);
     assert.equal(data.categories.reduce((n, c) => n + c.count, 0), records.resources.length);
     assert.equal(data.catalog_updated, records.updated);
@@ -451,7 +463,7 @@ describe("tools/call", () => {
     const result = await tool("list_skills", {});
     assertNotice(result);
     const data = result.structuredContent;
-    conforms(list[3].outputSchema, data, "list_skills");
+    conforms(list[4].outputSchema, data, "list_skills");
     const folders = (await readdir(path.join(ROOT, "skills"), { withFileTypes: true }))
       .filter((d) => d.isDirectory()).map((d) => d.name).sort();
     assert.deepEqual(data.skills.map((s) => s.name), folders);
@@ -529,7 +541,7 @@ describe("recommend_stack", () => {
       const result = await stack({ job });
       assertNotice(result);
       const data = result.structuredContent;
-      conforms(list[4].outputSchema, data, "recommend_stack");
+      conforms(list[5].outputSchema, data, "recommend_stack");
       assert.deepEqual(JSON.parse(result.content[1].text), data, "text block is the serialised structured content");
       assert.equal(data.job, job);
       assert.equal(data.match, "found");
@@ -645,10 +657,178 @@ describe("recommend_stack", () => {
   });
 });
 
+describe("kit_for_task", () => {
+  const kitCall = async (args) => {
+    const result = await tool("kit_for_task", args);
+    assert.equal(result.isError, false, JSON.stringify(result.content));
+    return result;
+  };
+
+  // Every kit entry must be a real entry with its fields copied as written, its quotes
+  // taken word for word from the field they name, and a get_gear call to read it.
+  function checkKit(data) {
+    const ids = new Set();
+    for (const item of data.kit) {
+      const e = records.resources.find((r) => r.id === item.id);
+      assert.ok(e, `${item.id} is a Gearlist entry`);
+      assert.ok(!ids.has(item.id), `${item.id} is listed once`);
+      ids.add(item.id);
+      assert.equal(item.name, e.name);
+      assert.equal(item.category, e.category);
+      assert.equal(item.url, e.url);
+      assert.equal(item.access_notes, e.access_notes);
+      assert.equal(item.source_checked, e.source_checked);
+      assert.equal(typeof item.kind, "string");
+      assert.ok(item.why_it_matched.length >= 1, `${item.id} says why it matched`);
+      for (const why of item.why_it_matched) {
+        assert.ok(String(e[why.field]).includes(why.quote), `${item.id} ${why.field} quote is copied from the entry`);
+        assert.ok(why.words.some((w) => why.quote.includes(w)));
+      }
+    }
+    if (data.kit.length) {
+      assert.deepEqual(data.next_calls, data.kit.map((i) => ({ tool: "get_gear", arguments: { id: i.id } })));
+    }
+  }
+
+  test("a task returns a short kit that matches recommend_stack's ranking, with next calls", async () => {
+    const list = (await legacy("tools/list")).json.result.tools;
+    const task = "research a YouTube creator";
+    const result = await kitCall({ task });
+    assertNotice(result);
+    const data = result.structuredContent;
+    conforms(list[0].outputSchema, data, "kit_for_task");
+    assert.deepEqual(JSON.parse(result.content[1].text), data, "text block is the serialised structured content");
+    assert.equal(data.task, task);
+    assert.equal(data.match, "found");
+    assert.equal(data.count, 5, "default limit is 5");
+    assert.equal(data.count, data.kit.length);
+    checkKit(data);
+    // Same engine as recommend_stack: the same entries in the same order for the same limit.
+    const stack = (await tool("recommend_stack", { job: task, limit: 5 })).structuredContent;
+    assert.deepEqual(data.kit.map((i) => i.id), stack.items.map((i) => i.id));
+    assert.deepEqual(data.words, stack.words);
+    assert.equal(data.total_matches, stack.total_matches);
+    assert.deepEqual(data.kit.map((i) => i.why_it_matched), stack.items.map((i) => i.why_it_fits));
+    for (const id of ["vidiq-mcp"]) assert.ok(data.kit.some((i) => i.id === id), `expected ${id}`);
+    // Every suggested call works.
+    for (const next of data.next_calls) {
+      const got = await tool(next.tool, next.arguments);
+      assert.equal(got.isError, false);
+      assert.equal(got.structuredContent.entry.id, next.arguments.id);
+    }
+  });
+
+  test("each entry says what kind it is", async () => {
+    const data = (await kitCall({ task: "send email from an agent", limit: 10 })).structuredContent;
+    checkKit(data);
+    const kinds = new Map([
+      ["Agent tools", "tool"], ["Platforms", "tool"], ["MCP and integrations", "mcp_server"],
+      ["Skills and learning", "skill"], ["APIs and data", "api_or_data"], ["Security and governance", "security"],
+      ["Protocols", "protocol"],
+    ]);
+    for (const item of data.kit) {
+      if (kinds.has(item.category)) assert.equal(item.kind, kinds.get(item.category), item.id);
+      else assert.match(item.kind, /^[a-z0-9_]+$/, item.id);
+    }
+    assert.ok(new Set(data.kit.map((i) => i.kind)).size >= 3, "the kit spreads across kinds");
+  });
+
+  test("category limits the kit to one group", async () => {
+    const data = (await kitCall({ task: "browser automation", category: "mcp-and-integrations", limit: 10 })).structuredContent;
+    assert.equal(data.category, "MCP and integrations");
+    assert.ok(data.count > 0);
+    assert.ok(data.kit.every((i) => i.category === "MCP and integrations"));
+    checkKit(data);
+  });
+
+  test("when nothing fits, it relaxes to one shared word and says so", async () => {
+    const data = (await kitCall({ task: "kubernetes cluster gpu" })).structuredContent;
+    assert.equal(data.match, "loose");
+    assert.ok(data.count > 0);
+    assert.match(data.next_step, /Treat them as leads/);
+    checkKit(data);
+  });
+
+  test("an unknown task gets an honest no-match and a search_gear call to try", async () => {
+    for (const [args, next] of [
+      [{ task: "bake sourdough bread" }, { query: "bake sourdough bread" }],
+      [{ task: "zzqqxx" }, { query: "zzqqxx" }],
+      [{ task: "send email", category: "Protocols" }, { query: "send email", category: "Protocols" }],
+    ]) {
+      const data = (await kitCall(args)).structuredContent;
+      assert.equal(data.match, "none", JSON.stringify(args));
+      assert.equal(data.count, 0);
+      assert.deepEqual(data.kit, []);
+      assert.deepEqual(data.next_calls, [{ tool: "search_gear", arguments: next }]);
+      assert.match(data.next_step, /^Nothing in Gearlist matches this task\./);
+      assert.equal((await tool("search_gear", next)).isError, false, "the suggested call is valid");
+    }
+  });
+
+  test("bad input is a tool error that says why", async () => {
+    for (const [label, args, pattern] of [
+      ["a missing task", {}, /task must be a non-empty string/],
+      ["a blank task", { task: "  " }, /task must be a non-empty string/],
+      ["a non-string task", { task: 5 }, /task must be a non-empty string/],
+      ["an overlong task", { task: "x".repeat(201) }, /200 characters or fewer/],
+      ["a limit above 10", { task: "browser", limit: 11 }, /limit must be a whole number from 1 to 10/],
+      ["a zero limit", { task: "browser", limit: 0 }, /limit must be/],
+      ["a string limit", { task: "browser", limit: "3" }, /limit must be/],
+      ["an unknown category", { task: "browser", category: "Toasters" }, /Unknown category: Toasters/],
+      ["an unknown argument", { task: "browser", query: "x" }, /Unknown argument: query\. kit_for_task accepts task, limit and category/],
+    ]) {
+      const result = await tool("kit_for_task", args);
+      assert.equal(result.isError, true, label);
+      assert.match(result.content[0].text, pattern, label);
+      assert.match(result.content[0].text, /documentation-checked only/, label);
+    }
+  });
+
+  test("the limit is honoured from 1 to 10", async () => {
+    for (const limit of [1, 3, 10]) {
+      const data = (await kitCall({ task: "browser", limit })).structuredContent;
+      assert.equal(data.count, limit);
+      checkKit(data);
+    }
+  });
+
+  test("it reads only the deployed catalog files, keeps no state and makes no network calls", async () => {
+    const rules = parseHeaders(await readFile(path.join(DIST, "_headers"), "utf8"));
+    const fresh = { ASSETS: fakeAssets(rules) };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = () => {
+      throw new Error("kit_for_task made a network call");
+    };
+    const body = JSON.stringify({
+      jsonrpc: "2.0", id: 9, method: "tools/call",
+      params: { name: "kit_for_task", arguments: { task: "test my web app in a real browser" } },
+    });
+    const ask = async (e) => (await (await call("/mcp", {
+      method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body,
+    }, e)).json()).result;
+    try {
+      const a = await ask(fresh);
+      assert.equal(a.isError, false);
+      assert.deepEqual((await ask(fresh)).structuredContent, a.structuredContent, "same answer every time");
+      assert.deepEqual((await ask(env)).structuredContent, a.structuredContent, "same answer from another catalog load");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assert.deepEqual([...fresh.ASSETS.calls].sort(), ["/.well-known/agent-skills/index.json", "/resources.json"]);
+  });
+
+  test("the server instructions and the GET page name kit_for_task as the place to start", async () => {
+    const { json } = await legacy("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
+    assert.match(json.result.instructions, /Start with kit_for_task/);
+    const text = await (await call("/mcp")).text();
+    assert.match(text, /Tools: kit_for_task \(start here\), search_gear/);
+  });
+});
+
 describe("Added dates in the tool output", () => {
   test("get_gear and search_gear return each entry's added date from resources.json", async () => {
     const list = (await legacy("tools/list")).json.result.tools;
-    const schema = list[1].outputSchema.properties.entry;
+    const schema = list[2].outputSchema.properties.entry;
     assert.ok(schema.required.includes("added"));
     assert.match(schema.properties.added.description, new RegExp(`${EARLIEST_ADDED} is the earliest date Gearlist records, and means on or before that date`));
     for (const want of records.resources) {
@@ -725,7 +905,7 @@ describe("Modern requests (2026-07-28)", () => {
   test("tools/list carries resultType and caching hints", async () => {
     const { json } = await modern("tools/list");
     assert.equal(json.result.resultType, "complete");
-    assert.equal(json.result.tools.length, 5);
+    assert.equal(json.result.tools.length, 6);
     assert.ok(Number.isInteger(json.result.ttlMs) && json.result.ttlMs >= 0);
   });
 

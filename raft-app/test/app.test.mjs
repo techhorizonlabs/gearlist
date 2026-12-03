@@ -192,7 +192,7 @@ describe("manifest", () => {
     assert.deepEqual(json.context_check, { url: ORIGIN + CONTEXT_PATH, method: "GET" });
     assert.deepEqual(
       json.actions.map((a) => a.name),
-      ["get_session_context", "search_gear", "get_gear", "recommend_stack", "list_categories", "list_skills"],
+      ["get_session_context", "kit_for_task", "search_gear", "get_gear", "recommend_stack", "list_categories", "list_skills"],
     );
     assert.equal(new Set(json.actions.map((a) => a.name)).size, json.actions.length);
     for (const action of json.actions) {
@@ -446,6 +446,9 @@ describe("actions give the same result as the MCP tools", () => {
     ["recommend_stack", { job: "test my web app in a real browser" }],
     ["recommend_stack", { job: "send email from an agent", limit: 10 }],
     ["recommend_stack", { job: "qwertyuiop asdfghjkl" }],
+    ["kit_for_task", { task: "research a YouTube creator" }],
+    ["kit_for_task", { task: "browser automation", category: "MCP and integrations", limit: 10 }],
+    ["kit_for_task", { task: "qwertyuiop asdfghjkl" }],
     ["list_categories", {}],
     ["list_skills", {}],
   ];
@@ -495,6 +498,10 @@ describe("actions give the same result as the MCP tools", () => {
       ["recommend_stack", { job: "browser", limit: 11 }],
       ["recommend_stack", { job: "x".repeat(201) }],
       ["recommend_stack", { task: "browser" }],
+      ["kit_for_task", { task: "" }],
+      ["kit_for_task", { task: "browser", limit: 11 }],
+      ["kit_for_task", { job: "browser" }],
+      ["kit_for_task", { task: "browser", category: "Nope" }],
       ["list_categories", { verbose: "1" }],
       ["list_skills", { page: "2" }],
     ];
