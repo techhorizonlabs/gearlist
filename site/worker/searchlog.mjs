@@ -10,7 +10,9 @@
 //   result_count  how many entries the tool returned
 //   empty_result  1 when it returned none, else 0
 // Nothing that identifies the caller is kept: no IP address, user agent, session id,
-// headers, request id or exact time. Rows are deleted RETENTION_DAYS days after their day
+// headers, request id or exact time. The query text is free text, so it can hold personal
+// details a caller typed; it is not anonymous, which is why it is kept for at most 90 days.
+// It is written only to this table: not to console output, error messages or traces. Rows are deleted RETENTION_DAYS days after their day
 // by the daily cron (scheduled() in index.mjs). Weekly reports are totals only
 // (site/sql/weekly_totals.sql).
 //

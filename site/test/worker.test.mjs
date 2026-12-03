@@ -1485,6 +1485,54 @@ describe("Search log", () => {
     assert.deepEqual(db.rows.map((r) => r.day), ["2026-09-04", "2026-11-30", "2026-12-03"]);
   });
 
+  // A D1 stand-in that runs the real SQL on an in-memory SQLite database (node:sqlite),
+  // with the table made from site/sql/search_log.sql.
+  async function sqliteD1() {
+    const { DatabaseSync } = await import("node:sqlite");
+    const db = new DatabaseSync(":memory:");
+    db.exec(await readFile(path.join(SITE, "sql", "search_log.sql"), "utf8"));
+    return {
+      db,
+      prepare(sql) {
+        const stmt = db.prepare(sql);
+        return { bind: (...values) => ({ run: async () => (stmt.run(...values), { success: true }) }) };
+      },
+      all: () => db.prepare("SELECT day, query FROM search_log ORDER BY day").all().map((r) => ({ ...r })),
+    };
+  }
+
+  const daysBefore = (now, days) => new Date(now - days * 86400000).toISOString().slice(0, 10);
+
+  test("expired query text is deleted from storage, not just left out of reports", async () => {
+    const d1 = await sqliteD1();
+    const testEnv = { ...env, SEARCH_LOG: d1 };
+    const ctx = fakeCtx();
+    const old = new Date("2026-08-01T10:00:00Z");
+    const { res } = await callTool("search_gear", { query: "old private words" }, testEnv, ctx);
+    assert.equal(res.status, 200);
+    await ctx.settle();
+    // Move the logged row back to a day long past, as if it were written then.
+    d1.db.prepare("UPDATE search_log SET day = ?1").run(old.toISOString().slice(0, 10));
+    await callTool("search_gear", { query: "recent words" }, testEnv, ctx);
+    await ctx.settle();
+    assert.deepEqual(d1.all().map((r) => r.query), ["old private words", "recent words"]);
+    await worker.scheduled({ scheduledTime: Date.now(), cron: "17 3 * * *" }, testEnv);
+    assert.deepEqual(d1.all().map((r) => r.query), ["recent words"]);
+    const left = d1.db.prepare("SELECT COUNT(*) AS n FROM search_log WHERE query LIKE '%private%'").get();
+    assert.equal(left.n, 0, "the expired text is gone from the table");
+  });
+
+  test("one cron run catches up after missed runs: only rows under 90 days old remain", async () => {
+    const d1 = await sqliteD1();
+    const now = Date.parse("2026-12-03T03:17:00Z");
+    const insert = d1.db.prepare(
+      "INSERT INTO search_log (day, hour, tool, query, result_count, empty_result) VALUES (?1, 3, 'search_gear', ?2, 1, 0)",
+    );
+    for (const age of [89, 91, 120, 400]) insert.run(daysBefore(now, age), `${age} days old`);
+    await worker.scheduled({ scheduledTime: now, cron: "17 3 * * *" }, { ...env, SEARCH_LOG: d1 });
+    assert.deepEqual(d1.all().map((r) => r.query), ["89 days old"]);
+  });
+
   test("the cron does nothing without the binding", async () => {
     await worker.scheduled({ scheduledTime: Date.now(), cron: "17 3 * * *" }, env, fakeCtx());
     await worker.scheduled({ scheduledTime: Date.now(), cron: "17 3 * * *" }, {}, fakeCtx());

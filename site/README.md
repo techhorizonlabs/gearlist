@@ -74,7 +74,7 @@ Each `search_gear` or `kit_for_task` call on `/mcp` adds one row to the `search_
 - `query`: the query or task text as sent, trimmed, cut to 200 characters.
 - `result_count`, and `empty_result` (1 when there were no results).
 
-It stores nothing that identifies the caller: no IP address, user agent, session id, headers or exact time. Calls that fail validation, the other tools, `/api/search` and the Raft App are not logged.
+It stores nothing that identifies the caller: no IP address, user agent, session id, headers or exact time. The query text is free text and can contain personal details a caller typed, so the log is not anonymous; that is why the text is deleted after 90 days. The Worker writes query text nowhere else: no console output, error messages or traces. Calls that fail validation, the other tools, `/api/search` and the Raft App are not logged.
 
 The insert runs after the answer through `ctx.waitUntil`, and every error is caught, so logging never changes or slows an answer. Without the binding (tests and other local runs) nothing is logged, and when the insert fails (for example in `wrangler dev` before the schema is applied to its local database) the answer is the same.
 

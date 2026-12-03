@@ -2,7 +2,8 @@
 -- site/worker/searchlog.mjs writes one row per search_gear or kit_for_task call.
 --
 -- No column holds anything about the caller: no IP address, user agent, session id, headers or
--- exact time. The daily cron (scheduled() in site/worker/index.mjs) deletes rows whose day is
+-- exact time. The query column is free text and can hold personal details a caller typed, so the
+-- log is not anonymous. The daily cron (scheduled() in site/worker/index.mjs) deletes rows whose day is
 -- more than 90 days ago, so the query text is gone after 90 days.
 --
 -- A human applies it once, after creating the database (see site/README.md):
