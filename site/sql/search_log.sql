@@ -1,10 +1,12 @@
--- Schema for the Gearlist search log, the D1 database bound as SEARCH_LOG in site/wrangler.jsonc.
--- site/worker/searchlog.mjs writes one row per search_gear or kit_for_task call.
+-- Schema for the Gearlist search log, the D1 database bound as SEARCH_LOG (see site/wrangler.jsonc).
+-- site/worker/searchlog.mjs writes one row per successful search_gear or kit_for_task call on the
+-- MCP server.
 --
 -- No column holds anything about the caller: no IP address, user agent, session id, headers or
 -- exact time. The query column is free text and can hold personal details a caller typed, so the
--- log is not anonymous. The daily cron (scheduled() in site/worker/index.mjs) deletes rows whose day is
--- more than 90 days ago, so the query text is gone after 90 days.
+-- log is not anonymous. The daily cron (scheduled() in site/worker/index.mjs) deletes rows more
+-- than 59 days old, so query text is gone from the live table within 60 days and, with D1 Time
+-- Travel keeping recovery copies for up to 30 days, from every Cloudflare copy within 90 days.
 --
 -- A human applies it once, after creating the database (see site/README.md):
 --   wrangler d1 execute gearlist-search-log --remote --file sql/search_log.sql
@@ -19,4 +21,13 @@ CREATE TABLE IF NOT EXISTS search_log (
 );
 
 -- The daily delete and the weekly totals both select by day.
-CREATE INDEX IF NOT EXISTS search_log_day ON search_log (day);
+CREATE INDEX IF NOT EXISTS search_log_day ON search_log (day, hour);
+
+-- One row: when the last purge ran, how many rows it deleted and its cutoff. No query text.
+-- The weekly report reads it to show a missed purge.
+CREATE TABLE IF NOT EXISTS search_log_purge (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  last_purge_utc TEXT NOT NULL,                           -- ISO 8601 UTC time of the last purge
+  rows_deleted INTEGER NOT NULL CHECK (rows_deleted >= 0),
+  cutoff_utc TEXT NOT NULL                                -- rows that began before this instant were deleted
+);

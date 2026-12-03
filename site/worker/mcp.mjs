@@ -15,7 +15,7 @@ import {
   skillsPayload, schemas, UPDATED_SINCE_DESCRIPTION, UPDATED_SINCE_SCHEMA,
 } from "./catalog.mjs";
 import { json, rateLimited, readBody, respond, sha256Hex } from "./http.mjs";
-import { logSearch } from "./searchlog.mjs";
+import { LOG_NOTICE, logSearch } from "./searchlog.mjs";
 
 export const MODERN_VERSION = "2026-07-28";
 export const LEGACY_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
@@ -77,6 +77,7 @@ export function instructions(catalog) {
     "it returns a short kit of matching entries and the get_gear calls to make next. Use search_gear to find " +
     "entries by words, get_gear to read one, list_categories for the groups, list_skills for the skills in the " +
     "Gearlist repository and recommend_stack for a set of entries spread across groups for one job. " +
+    LOG_NOTICE + " " +
     NOTICE
   );
 }
@@ -97,7 +98,7 @@ export function toolList(catalog) {
         "servers, skills and more) that best match it, each with its id, link, group, kind, where the task's words " +
         "appear in it and its access notes, plus the get_gear calls to make next. It sits in front of search_gear " +
         "and get_gear: use search_gear only when the kit misses what you need. Matches are on words, so check each " +
-        "entry suits the task before suggesting it.",
+        "entry suits the task before suggesting it. " + LOG_NOTICE,
       {
         type: "object",
         properties: {
@@ -132,7 +133,8 @@ export function toolList(catalog) {
       "Search the Gearlist catalog of source-checked AI agent tools, MCP servers and skills. Matches words in the " +
         "name, category, description, audience and access notes, best match first. Each result includes its access " +
         "notes, which you should show the human. With updated_since, only entries whose source_checked or added " +
-        "date is on or after that date are returned. Entries are documentation-checked only, not installed or audited.",
+        "date is on or after that date are returned. Entries are documentation-checked only, not installed or audited. " +
+        LOG_NOTICE,
       {
         type: "object",
         properties: {
@@ -419,7 +421,7 @@ function acceptsJson(request) {
 function info() {
   return `Gearlist MCP server
 
-This is the read-only MCP endpoint for Gearlist, a source-checked catalog of AI agent tools, MCP servers and skills by Tech Horizon Labs. It speaks MCP over Streamable HTTP, so send JSON-RPC requests here with POST. It needs no sign-in and changes nothing.
+This is the read-only MCP endpoint for Gearlist, a source-checked catalog of AI agent tools, MCP servers and skills by Tech Horizon Labs. It speaks MCP over Streamable HTTP, so send JSON-RPC requests here with POST. It needs no sign-in and changes nothing in the catalog. It stores the text of each search_gear and kit_for_task call with the UTC day and hour and the number of results, and nothing that identifies the caller. The text is deleted from the live table within 60 days, so do not put personal or confidential details in a query.
 
 Tools: kit_for_task (start here), search_gear, get_gear, list_categories, list_skills, recommend_stack.
 

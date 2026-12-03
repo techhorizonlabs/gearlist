@@ -9,8 +9,9 @@
 //   /openapi.json       the OpenAPI description of that API
 // Read-only for callers: no secrets, and no fetches beyond the ASSETS binding. State: the
 // per-IP counter kept by the RATE_LIMITER binding, and the search log in the SEARCH_LOG D1
-// database (day, hour, tool, query text, result count; no caller details), whose rows the
-// daily cron deletes after 90 days. See searchlog.mjs.
+// database when that binding is set (day, hour, tool, query text, result count; no caller
+// details), whose rows the daily cron deletes once they are more than 59 days old. See
+// searchlog.mjs.
 
 import { NOTICE, SITE, REPO, UPDATED_SINCE_DESCRIPTION, UPDATED_SINCE_SCHEMA, loadCatalog, parseSearchArgs, searchPayload, schemas } from "./catalog.mjs";
 import { SERVER_INFO, handleMcp, handleServerCard } from "./mcp.mjs";
@@ -215,7 +216,8 @@ export default {
     return response;
   },
 
-  // The daily cron in wrangler.jsonc. Deletes search log rows more than 90 days old.
+  // The daily cron in wrangler.jsonc. Deletes search log rows more than 59 days old and
+  // records the purge in search_log_purge (see searchlog.mjs for why 59).
   // Without the SEARCH_LOG binding it does nothing. A failure is left to throw, so the
   // cron run shows as failed in the Worker's logs.
   async scheduled(controller, env) {

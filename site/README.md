@@ -63,22 +63,32 @@ Run it on an up-to-date main. The clone the dates came from begins at commit 578
 - `/.well-known/mcp/server-card.json`: the same card, byte for byte. The MCP Server Card extension reserves `/mcp/server-card` and the AI Catalog points there, but isitagentready.com only looks under `/.well-known`.
 - `/api/search?q=`: the same search as JSON, with the same `category`, `limit` and `updated_since` parameters. `/openapi.json` describes it.
 
-The Worker reads `resources.json` and `.well-known/agent-skills/index.json` from the deployed files through the `ASSETS` binding, so the MCP server, the API and the page always describe the same deploy. It makes no other fetches and needs no secrets. It keeps two kinds of state: the rate limit counter below, which Cloudflare keeps per IP address, and the search log.
+The Worker reads `resources.json` and `.well-known/agent-skills/index.json` from the deployed files through the `ASSETS` binding, so the MCP server, the API and the page always describe the same deploy. It makes no other fetches and needs no secrets. It keeps two kinds of state: the rate limit counter below, which Cloudflare keeps per IP address, and the search log, which is off until a human turns it on.
 
 ### Search log
 
-Each `search_gear` or `kit_for_task` call on `/mcp` adds one row to the `search_log` table in the `SEARCH_LOG` D1 database, so we can see which searches find nothing. `site/worker/searchlog.mjs` writes it. A row holds only:
+Once turned on (see Turn on the search log, below), each successful `search_gear` or `kit_for_task` call on `/mcp` adds one row to the `search_log` table in the `SEARCH_LOG` D1 database, so we can see which searches find nothing. `site/worker/searchlog.mjs` writes it. A row holds only:
 
 - `day` and `hour`: the UTC date and hour of the call.
 - `tool`: `search_gear` or `kit_for_task`.
 - `query`: the query or task text as sent, trimmed, cut to 200 characters.
 - `result_count`, and `empty_result` (1 when there were no results).
 
-It stores nothing that identifies the caller: no IP address, user agent, session id, headers or exact time. The query text is free text and can contain personal details a caller typed, so the log is not anonymous; that is why the text is deleted after 90 days. The Worker writes query text nowhere else: no console output, error messages or traces. Calls that fail validation, the other tools, `/api/search` and the Raft App are not logged.
+It stores nothing that identifies the caller: no IP address, user agent, session id, headers or exact time. The query text is free text and can contain personal details a caller typed, so the log is not anonymous; that is why the text is kept for a short time. The Worker writes query text nowhere else: no console output, error messages or traces. Calls that fail validation, the other tools, `/api/search` and the Raft App are not logged.
 
 The insert runs after the answer through `ctx.waitUntil`, and every error is caught, so logging never changes or slows an answer. Without the binding (tests and other local runs) nothing is logged, and when the insert fails (for example in `wrangler dev` before the schema is applied to its local database) the answer is the same.
 
-A cron trigger in `wrangler.jsonc` runs `scheduled()` in `site/worker/index.mjs` daily at 03:17 UTC. It deletes rows whose `day` is more than 90 days ago, so query text is kept for at most 90 days. Weekly reporting is totals only: `site/sql/weekly_totals.sql` gives searches, empty results and the empty rate per tool and overall, and reads no query text. `site/sql/search_log.sql` is the table schema.
+MCP callers are told at discovery: the server instructions and the descriptions of `search_gear` and `kit_for_task` say that the query text is stored with no caller identifiers and deleted from the live table within 60 days, and the plain GET on `/mcp` says the same.
+
+How long it is kept: no copy may be older than 90 days. D1 Time Travel keeps recovery copies of the database for up to 30 days, and the purge runs once a day, so the purge deletes live rows more than 59 days old (90, less 30, less 1). Query text is gone from the live table within 60 days and from every Cloudflare recovery copy within 90 days. The constant is `RETENTION_DAYS_LIVE` in `site/worker/searchlog.mjs`.
+
+A cron trigger in `wrangler.jsonc` runs `scheduled()` in `site/worker/index.mjs` daily at 03:17 UTC. It deletes rows whose day and hour began more than 59 days before the run, so a missed run is caught up by the next one, and records the run in the one-row `search_log_purge` table (time, rows deleted and cutoff, no query text). Without the binding it does nothing.
+
+If the database is ever restored from Time Travel, the restored copy can hold rows past the limit. Run the purge before anything reads it or the Worker writes to it, for example by running the purge statement from `site/worker/searchlog.mjs` with `wrangler d1 execute`.
+
+Weekly reporting is totals only: `site/sql/weekly_totals.sql` gives successful MCP searches (`search_gear` and `kit_for_task`) per tool and in total, with empty results and the empty rate, and reads no query text. It is not a count of every Gearlist search. Each row also shows `last_purge_utc` and `oldest_row_age_days`: a last purge more than a day old, or an oldest row 60 or more days old, means a purge was missed. `site/sql/search_log.sql` is the schema.
+
+Workers Logs keep request URLs, and `/api/search` URLs hold the search words. So `wrangler.jsonc` keeps observability on but turns off automatic invocation logs (`observability.logs.invocation_logs: false`) and redacts query strings from any logs and traces (`observability.redact_query_string: true`). The Worker writes no `console` output.
 
 Responses that the Worker passes through from `ASSETS` keep their `_headers` rules, including the page CSP. Responses that the Worker builds itself set their own security headers in `site/worker/http.mjs`.
 
@@ -100,14 +110,8 @@ To run the site locally, run `wrangler dev` in the `site` folder. If your Wrangl
 
 1. Build, then run the tests above.
 2. Check that the rate limit `namespace_id` in `wrangler.jsonc` (4271) is not used by another Worker on the account. Two Workers with the same id share counters.
-3. The first time only, a human creates the search log database, puts its id in `wrangler.jsonc` in place of the `REPLACE-WITH-D1-DATABASE-ID-CREATED-BY-A-HUMAN` placeholder, and applies the schema. Do not deploy while the placeholder is there. From the `site` folder:
-
-```bash
-wrangler d1 create gearlist-search-log
-wrangler d1 execute gearlist-search-log --remote --file sql/search_log.sql
-```
-4. From the `site` folder, run `wrangler deploy`.
-5. Check the live site:
+3. From the `site` folder, run `wrangler deploy`.
+4. Check the live site:
 
 ```bash
 curl -sI https://gearlist.build/ | grep -i -E "content-security-policy|^link|^vary"
@@ -127,6 +131,21 @@ curl -sI https://gearlist.build/tools/firecrawl.md | grep -i -E "^link|content-t
 curl -sI https://gearlist.build/feed.xml | grep -i -E "content-type|cache-control"
 curl -s https://gearlist.build/sitemap.xml
 ```
+
+## Turn on the search log
+
+The search log is off in the committed `wrangler.jsonc`. Turning it on is a separate step for a human, after the owner approves it:
+
+1. From the `site` folder, create the database and apply the schema:
+
+```bash
+wrangler d1 create gearlist-search-log
+wrangler d1 execute gearlist-search-log --remote --file sql/search_log.sql
+```
+
+2. In `wrangler.jsonc`, uncomment the `d1_databases` block and put the id that `wrangler d1 create` printed in place of `REPLACE-WITH-D1-DATABASE-ID-CREATED-BY-A-HUMAN`.
+3. Run the tests, then deploy as above.
+4. A week later, run `site/sql/weekly_totals.sql` and check `last_purge_utc` is from the last day.
 
 ## Tell search engines about changes (IndexNow)
 
