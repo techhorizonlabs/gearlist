@@ -297,6 +297,10 @@ BYPASSES = [
     ("links", f"https://h.example.com/x?a=1;token={MARKER}"),
     ("links", f"https://h.example.com/x#access_token={MARKER}"),
     ("connect", f'"https://h.example.com/x?a=1"&token={MARKER}'),
+    ("links", f"https://h.example.com/x?api%5Fkey={MARKER}"),
+    ("connect", f"?%74oken={MARKER}"),
+    ("connect", f"api%255Fkey={MARKER}"),
+    ("links", f"https://h.example.com/x?page=2&%2561ccess%255Ftoken={MARKER}"),
 ]
 
 

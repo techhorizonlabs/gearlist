@@ -18,7 +18,7 @@ the full body (llms-full.txt, the entry page and its Markdown copy) and in get_g
 """
 import math
 import re
-from urllib.parse import urlsplit
+from urllib.parse import unquote_plus, urlsplit
 
 # key: (label, kind, most items, longest item)
 FIELDS = {
@@ -86,9 +86,20 @@ URL_IN_TEXT = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s'\"<>]+")
 PAIR_IN_TEXT = re.compile(r"(?:^|[?&;#/])([^=?&;#/\s'\"<>]+)=")
 
 
+def _decoded(name):
+    """The name percent-decoded until it stops changing (up to 3 rounds, for double encoding)."""
+    for _ in range(3):
+        plain = unquote_plus(name)
+        if plain == name:
+            break
+        name = plain
+    return name
+
+
 def _credential_param(name):
-    # Keep only what follows the last ? or /, so "x?token" or "path/token" is read as "token".
-    name = re.split(r"[?/]", name)[-1].strip().lower()
+    # Decode first, so "api%5Fkey" or "%74oken" is read as written. Then keep only what follows
+    # the last ? or /, so "x?token" or "path/token" is read as "token".
+    name = re.split(r"[?/]", _decoded(name))[-1].strip().lower()
     return name in CREDENTIAL_PARAMS or any(part in name for part in CREDENTIAL_PARTS)
 
 
