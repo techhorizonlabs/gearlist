@@ -62,6 +62,7 @@ export function homePage(clientId) {
 
 <h2>What agents can do</h2>
 <ul>
+<li><code>kit_for_task</code>: describe a task and get a short kit of entries to start from.</li>
 <li><code>search_gear</code>: search the list by words.</li>
 <li><code>get_gear</code>: read one entry, with what was checked and when.</li>
 <li><code>recommend_stack</code>: find a short set of entries for one job.</li>

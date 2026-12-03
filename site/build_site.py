@@ -778,7 +778,7 @@ def render_index(data, groups, css, head_js, app_js, sizes, prompt):
         ("/AGENTS.md", "AGENTS.md", "House rules for an agent reading or changing the list.", "gold",
          file_size(sizes["AGENTS.md"])),
         ("/mcp", "MCP server", "Search the list from your agent. Read-only, no sign-in, Streamable HTTP.", "pink",
-         "5 tools"),
+         "6 tools"),
         ("/agent-prompt.txt", "agent-prompt.txt", "The prompt above as plain text, with setup for each client.",
          "teal", file_size(len(prompt.encode("utf-8")))),
         ("/openapi.json", "openapi.json", "The same search as JSON at /api/search, described for tools.", "gold",
@@ -2616,8 +2616,8 @@ def render_markdown(data, groups):
         "",
         "## For agents",
         "",
-        f"- MCP server: {MCP_URL} (Streamable HTTP, read-only, no sign-in). Tools: search_gear, get_gear, "
-        "list_categories, list_skills, recommend_stack.",
+        f"- MCP server: {MCP_URL} (Streamable HTTP, read-only, no sign-in). Tools: kit_for_task (start here), "
+        "search_gear, get_gear, list_categories, list_skills, recommend_stack.",
         f"- Claude Code: `{CLAUDE_ADD}`",
         f"- Prompt to give your agent, with setup for other clients: {BASE_URL}agent-prompt.txt",
         f"- JSON search: {BASE_URL}api/search?q=browser, described at {BASE_URL}openapi.json",

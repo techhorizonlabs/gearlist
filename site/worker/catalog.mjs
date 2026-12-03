@@ -24,6 +24,8 @@ export const MAX_LIMIT = 50;
 export const DEFAULT_LIMIT = 10;
 export const STACK_LIMIT = 6;
 export const MAX_STACK = 10;
+export const KIT_LIMIT = 5;
+export const MAX_KIT = 10;
 
 const ENTRY_FIELDS = [
   "id", "name", "category", "url", "description", "for_whom", "access_notes",
@@ -383,13 +385,15 @@ export function wordsToFit(count) {
 // wordsToFit) are in its name, id, group, description or audience; a word found only
 // in its access notes adds to the score and does not make it fit. Fitting entries are
 // ranked as search_gear ranks, then the best of each kind goes in before any kind repeats.
-export function recommend(catalog, { job, limit }) {
+// `pool` (default: every entry) and `need` (default: wordsToFit) let kit_for_task narrow
+// the entries to one group and relax the fit when nothing fits; recommend_stack uses neither.
+export function recommend(catalog, { job, limit }, { pool = catalog.entries, need } = {}) {
   const terms = words(job);
   const phrase = fold(job).trim();
-  const need = wordsToFit(terms.length);
+  if (need === undefined) need = wordsToFit(terms.length);
   const ranked = [];
   if (terms.length) {
-    for (const item of catalog.entries) {
+    for (const item of pool) {
       const scored = scoreItem(item, terms, phrase, atWordStart);
       const fit = scored.fields.filter((f) => f && f !== "access_notes").length;
       if (fit >= need) ranked.push({ item, ...scored });
@@ -439,6 +443,104 @@ export function stackPayload(catalog, args) {
     items: found.items,
     next_step: found.items.length ? STACK_NEXT : STACK_NONE,
   };
+}
+
+// kit_for_task ---------------------------------------------------------------------------
+
+// What kind of entry each item is, so an agent can tell a tool from an MCP server or a skill.
+const KIND_NAMES = {
+  tool: "tool", mcp: "mcp_server", skill: "skill", api: "api_or_data", security: "security", protocol: "protocol",
+};
+
+export function kindOf(category) {
+  const kind = KINDS[category];
+  return kind ? KIND_NAMES[kind] : slug(category).replace(/-/g, "_");
+}
+
+export const KIT_NEXT =
+  "These entries share words with the task, which doesn't mean each one suits it. Read each quote and check it " +
+  "fits, then call get_gear for the ones you want to suggest, as listed in next_calls. Show the human each " +
+  "entry's access notes before anything is installed.";
+export const KIT_LOOSE =
+  "No entry has most of the task's words, so these each share at least one word with it. Treat them as leads: " +
+  "check each with get_gear, or try search_gear with other words.";
+export const KIT_NONE =
+  "Nothing in Gearlist matches this task. Try search_gear with other words, such as the kind of tool you need.";
+
+// Checks kit_for_task arguments. Returns { value } or { error } with a plain message.
+export function parseKitArgs(catalog, args) {
+  if (args === null || typeof args !== "object" || Array.isArray(args)) {
+    return { error: "Arguments must be an object with task, and optionally limit and category." };
+  }
+  const extra = Object.keys(args).filter((k) => !["task", "limit", "category"].includes(k));
+  if (extra.length) return { error: `Unknown argument: ${extra[0]}. kit_for_task accepts task, limit and category.` };
+  if (typeof args.task !== "string" || !args.task.trim()) {
+    return { error: "task must be a non-empty string that describes the task in plain words." };
+  }
+  if (args.task.length > MAX_QUERY) return { error: `task must be ${MAX_QUERY} characters or fewer.` };
+  let limit = KIT_LIMIT;
+  if (args.limit !== undefined && args.limit !== null) {
+    if (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > MAX_KIT) {
+      return { error: `limit must be a whole number from 1 to ${MAX_KIT}.` };
+    }
+    limit = args.limit;
+  }
+  let category = null;
+  if (args.category !== undefined && args.category !== null && args.category !== "") {
+    if (typeof args.category !== "string") return { error: "category must be a string." };
+    category = findCategory(catalog, args.category);
+    if (!category) return { error: `Unknown category: ${args.category}. Use one of: ${categoryList(catalog)}.` };
+  }
+  return { value: { task: args.task.trim(), limit, category } };
+}
+
+// A short kit for a task. It is recommend_stack's ranking and kind spread, optionally
+// limited to one group. When no entry fits, it relaxes the fit to one shared word (not
+// counting access notes) and says so in `match`.
+export function kit(catalog, { task, limit, category }) {
+  const pool = category ? catalog.entries.filter((item) => item.entry.category === category.name) : catalog.entries;
+  let found = recommend(catalog, { job: task, limit }, { pool });
+  let match = found.items.length ? "found" : "none";
+  if (!found.items.length && found.terms.length > 1) {
+    found = recommend(catalog, { job: task, limit }, { pool, need: 1 });
+    if (found.items.length) match = "loose";
+  }
+  return { ...found, match };
+}
+
+export function kitPayload(catalog, args) {
+  const found = kit(catalog, args);
+  const payload = { notice: NOTICE, catalog_updated: catalog.updated, task: args.task };
+  if (args.category) payload.category = args.category.name;
+  const items = found.items.map((i) => ({
+    id: i.id,
+    name: i.name,
+    category: i.group,
+    kind: kindOf(i.group),
+    url: i.url,
+    why_it_matched: i.why_it_fits,
+    access_notes: i.access_notes,
+    source_checked: i.source_checked,
+  }));
+  let next;
+  if (items.length) {
+    next = items.map((i) => ({ tool: "get_gear", arguments: { id: i.id } }));
+  } else {
+    const query = found.terms.length ? found.terms.join(" ") : args.task;
+    const searchArgs = { query };
+    if (args.category) searchArgs.category = args.category.name;
+    next = [{ tool: "search_gear", arguments: searchArgs }];
+  }
+  Object.assign(payload, {
+    words: found.terms,
+    match: found.match,
+    total_matches: found.total,
+    count: items.length,
+    kit: items,
+    next_calls: next,
+    next_step: found.match === "found" ? KIT_NEXT : found.match === "loose" ? KIT_LOOSE : KIT_NONE,
+  });
+  return payload;
 }
 
 export function categoriesPayload(catalog) {
@@ -526,10 +628,69 @@ export function schemas(catalog) {
     },
     required: ["id", "name", "group", "url", "why_it_fits", "access_notes", "source_url", "source_checked"],
   };
+  const kitItem = {
+    type: "object",
+    properties: {
+      id: str("Stable Gearlist id. Pass it to get_gear."),
+      name: str(),
+      category: str("The Gearlist group the entry is in."),
+      kind: str(
+        "What kind of entry it is: tool, mcp_server, skill, api_or_data, security, protocol, or the group's name " +
+          "in snake case for other groups.",
+      ),
+      url: str("Official link to the tool."),
+      why_it_matched: { type: "array", items: quoted, description: "Where the task's words appear in this entry." },
+      access_notes: str("The setup, accounts, data, devices or payments it needs. Show this to the human."),
+      source_checked: str("Date the source was last read, YYYY-MM-DD."),
+    },
+    required: ["id", "name", "category", "kind", "url", "why_it_matched", "access_notes", "source_checked"],
+  };
+  const nextCall = {
+    type: "object",
+    properties: {
+      tool: str("The Gearlist tool to call next."),
+      arguments: { type: "object", description: "The arguments to call it with." },
+    },
+    required: ["tool", "arguments"],
+  };
   const categoryNames = catalog.categories.map((c) => c.name);
   return {
     entry,
     categoryNames,
+    kit: {
+      type: "object",
+      properties: {
+        notice: str(),
+        catalog_updated: str(),
+        task: str(),
+        category: str("The group the kit was limited to, when one was given."),
+        words: {
+          type: "array",
+          items: { type: "string" },
+          description: "The task's words that were looked for, after common words were dropped and word endings trimmed.",
+        },
+        match: {
+          type: "string",
+          enum: ["found", "loose", "none"],
+          description:
+            "found: each entry has at least half of the task's words, and at least two when the task has two or " +
+            "more, in its name, id, group, description or audience. loose: no entry had that many, so each has at " +
+            "least one. none: no entry has any.",
+        },
+        total_matches: { type: "integer", description: "Entries that match the task, before the limit." },
+        count: { type: "integer", description: "Entries returned." },
+        kit: { type: "array", items: kitItem },
+        next_calls: {
+          type: "array",
+          items: nextCall,
+          description: "Suggested next tool calls: get_gear for each entry, or search_gear when nothing matched.",
+        },
+        next_step: str("What to do with the result."),
+      },
+      required: [
+        "notice", "catalog_updated", "task", "words", "match", "total_matches", "count", "kit", "next_calls", "next_step",
+      ],
+    },
     search: {
       type: "object",
       properties: {
