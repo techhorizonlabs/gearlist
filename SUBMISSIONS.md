@@ -18,7 +18,7 @@ These are catalogs of catalogs, skills, MCP servers or agent repos. Apart from r
 | --- | --- | --- |
 | Official MCP Registry | https://registry.modelcontextprotocol.io | Listed as `build.gearlist/gearlist` since 7 November 2026, for the read-only MCP server at https://gearlist.build/mcp. Found by AI is listed separately as `io.github.huxleypeckham/found-by-ai-monitor`. |
 | `npx skills` | https://github.com/vercel-labs/skills | Works from the public repo: `npx skills add techhorizonlabs/gearlist`. |
-| GitMCP | https://gitmcp.io/techhorizonlabs/gearlist | Automatic for a public GitHub repo. Confirm after SAGE opens it. |
+| GitMCP | https://gitmcp.io/techhorizonlabs/gearlist | Automatic for any public GitHub repository, so it applies to this one with no submission. Not confirmed from this repository. |
 | agents.md ecosystem | https://github.com/agentsmd/agents.md | No registry submit. Presence of `AGENTS.md` is the listing. |
 | punkpeye/awesome-mcp-servers | https://github.com/punkpeye/awesome-mcp-servers | Community MCP list. Only if SAGE agrees a directory belongs there. |
 | wong2/awesome-mcp-servers | https://github.com/wong2/awesome-mcp-servers | PRs closed. Submit via https://mcpservers.org/submit if at all. |
