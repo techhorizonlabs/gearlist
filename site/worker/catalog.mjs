@@ -148,11 +148,19 @@ function categoryList(catalog) {
 export const UPDATED_FIELDS = ["source_checked", "added"];
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+// The updated_since wording and schema, shared by the MCP tool and the OpenAPI file.
+export const UPDATED_SINCE_DESCRIPTION =
+  "Optional. A date written YYYY-MM-DD. Returns only entries whose source_checked date (when the source was " +
+  "last read) or added date (when the entry joined Gearlist) is on or after it.";
+export const UPDATED_SINCE_SCHEMA = { type: "string", format: "date", pattern: "^\\d{4}-\\d{2}-\\d{2}$" };
+
 // True when `value` is a real calendar date written YYYY-MM-DD.
 export function isDate(value) {
   const m = typeof value === "string" ? DATE.exec(value) : null;
   if (!m) return false;
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  // setUTCFullYear, not Date.UTC, which reads years 0 to 99 as 1900 to 1999.
+  const d = new Date(0);
+  d.setUTCFullYear(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   return d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]);
 }
 

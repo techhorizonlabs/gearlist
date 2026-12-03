@@ -15,7 +15,7 @@ import path from "node:path";
 import worker, { prefersMarkdown } from "../worker/index.mjs";
 import * as workerModule from "../worker/index.mjs";
 import {
-  EARLIEST_ADDED, NOTICE, buildCatalog, parseSearchArgs, parseStackArgs, searchPayload, stackPayload,
+  EARLIEST_ADDED, NOTICE, buildCatalog, isDate, parseSearchArgs, parseStackArgs, searchPayload, stackPayload,
 } from "../worker/catalog.mjs";
 import { MAX_BODY, MODERN_VERSION, SUPPORTED_VERSIONS } from "../worker/mcp.mjs";
 
@@ -381,6 +381,13 @@ describe("tools/call", () => {
       assert.match(result.content[0].text, /documentation-checked only/);
     });
   }
+
+  test("updated_since accepts any real date with a four-digit year", () => {
+    for (const good of ["0099-12-31", "0001-01-01", "2028-02-29", "2000-02-29", "9999-12-31"]) assert.equal(isDate(good), true, good);
+    for (const bad of ["0099-02-29", "1900-02-29", "2026-02-29", "2026-04-31", "0000-00-00", "2026-00-10", "99-12-31"]) {
+      assert.equal(isDate(bad), false, bad);
+    }
+  });
 
   test("search_gear updated_since keeps entries checked or added on or after the date", async () => {
     const since = "2026-11-14";
@@ -1207,6 +1214,10 @@ describe("Search API, OpenAPI and discovery", () => {
     const op = doc.paths["/api/search"].get;
     assert.equal(op.operationId, "searchGear");
     assert.deepEqual(op.parameters.map((p) => p.name), ["q", "category", "limit", "updated_since"]);
+    const mcpSince = (await legacy("tools/list")).json.result.tools[1].inputSchema.properties.updated_since;
+    const apiSince = op.parameters[3];
+    assert.equal(apiSince.description, mcpSince.description, "the two schemas describe updated_since the same way");
+    assert.deepEqual(apiSince.schema, { type: mcpSince.type, format: mcpSince.format, pattern: mcpSince.pattern });
     assert.ok(doc.components.schemas.Entry.required.includes("access_notes"));
   });
 

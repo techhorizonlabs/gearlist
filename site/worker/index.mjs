@@ -10,7 +10,7 @@
 // Read-only: no stored data, no secrets, and no fetches beyond the ASSETS binding.
 // The only state is the per-IP counter kept by the RATE_LIMITER binding.
 
-import { NOTICE, SITE, REPO, loadCatalog, parseSearchArgs, searchPayload, schemas } from "./catalog.mjs";
+import { NOTICE, SITE, REPO, UPDATED_SINCE_DESCRIPTION, UPDATED_SINCE_SCHEMA, loadCatalog, parseSearchArgs, searchPayload, schemas } from "./catalog.mjs";
 import { SERVER_INFO, handleMcp, handleServerCard } from "./mcp.mjs";
 import { addVary, json, rateLimited, respond } from "./http.mjs";
 
@@ -144,10 +144,8 @@ export function openApi(catalog) {
             {
               name: "updated_since",
               in: "query",
-              description:
-                "Optional. A date written YYYY-MM-DD. Returns only entries whose source_checked or added date is on " +
-                "or after it.",
-              schema: { type: "string", format: "date", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+              description: UPDATED_SINCE_DESCRIPTION,
+              schema: UPDATED_SINCE_SCHEMA,
             },
           ],
           responses: {

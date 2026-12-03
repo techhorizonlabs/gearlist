@@ -12,7 +12,7 @@
 import {
   KIT_LIMIT, MAX_ID, MAX_KIT, MAX_QUERY, MAX_STACK, NOTICE, SITE, REPO, STACK_LIMIT, loadCatalog, parseSearchArgs,
   searchPayload, lookup, gearPayload, parseKitArgs, kitPayload, parseStackArgs, stackPayload, categoriesPayload,
-  skillsPayload, schemas,
+  skillsPayload, schemas, UPDATED_SINCE_DESCRIPTION, UPDATED_SINCE_SCHEMA,
 } from "./catalog.mjs";
 import { json, rateLimited, readBody, respond, sha256Hex } from "./http.mjs";
 
@@ -155,13 +155,7 @@ export function toolList(catalog) {
             default: 10,
             description: "How many entries to return, from 1 to 50. Default 10.",
           },
-          updated_since: {
-            type: "string",
-            pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-            description:
-              "Optional. A date written YYYY-MM-DD. Returns only entries whose source_checked date (when the source " +
-              "was last read) or added date (when the entry joined Gearlist) is on or after it.",
-          },
+          updated_since: { ...UPDATED_SINCE_SCHEMA, description: UPDATED_SINCE_DESCRIPTION },
         },
         required: ["query"],
         additionalProperties: false,
