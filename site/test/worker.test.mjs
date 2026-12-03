@@ -18,6 +18,9 @@ import {
   EARLIEST_ADDED, NOTICE, buildCatalog, isDate, parseSearchArgs, parseStackArgs, searchPayload, stackPayload,
 } from "../worker/catalog.mjs";
 import { MAX_BODY, MODERN_VERSION, SUPPORTED_VERSIONS } from "../worker/mcp.mjs";
+import {
+  INSERT_SQL, LOG_NOTICE, MAX_LOGGED_QUERY, PURGE_RECORD_SQL, PURGE_SQL, RETENTION_DAYS_LIVE, cutoff, logRow,
+} from "../worker/searchlog.mjs";
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(SITE, "dist");
@@ -1296,5 +1299,366 @@ describe("Search API, OpenAPI and discovery", () => {
   test("workers.dev responses are marked noindex", async () => {
     const res = await worker.fetch(new Request("https://gearlist-site.example.workers.dev/mcp"), env);
     assert.equal(res.headers.get("X-Robots-Tag"), "noindex");
+  });
+});
+
+describe("Search log", () => {
+  // A stand-in for a D1 binding. It records every statement and keeps inserted rows in
+  // memory, and applies the purge DELETE to them, so the tests can read what was stored.
+  function fakeD1({ failPrepare = false, failRun = false, hang = false } = {}) {
+    const statements = [];
+    const rows = [];
+    return {
+      statements,
+      rows,
+      prepare(sql) {
+        if (failPrepare) throw new Error("D1 is down");
+        return {
+          bind(...values) {
+            return {
+              async run() {
+                statements.push({ sql, values });
+                if (hang) return new Promise(() => {});
+                if (failRun) throw new Error("D1 write failed");
+                if (sql === INSERT_SQL) {
+                  const [day, hour, tool, query, result_count, empty_result] = values;
+                  rows.push({ day, hour, tool, query, result_count, empty_result });
+                } else if (sql === PURGE_SQL) {
+                  const [day, hour] = values;
+                  const before = rows.length;
+                  for (let i = rows.length - 1; i >= 0; i--) {
+                    if (rows[i].day < day || (rows[i].day === day && rows[i].hour < hour)) rows.splice(i, 1);
+                  }
+                  return { success: true, meta: { changes: before - rows.length } };
+                }
+                return { success: true };
+              },
+            };
+          },
+        };
+      },
+    };
+  }
+
+  function fakeCtx() {
+    const pending = [];
+    return { pending, waitUntil: (p) => pending.push(p), settle: () => Promise.allSettled(pending) };
+  }
+
+  // Headers that identify a caller. None of these values may reach the log.
+  const IDENTIFIERS = {
+    "CF-Connecting-IP": "203.0.113.77",
+    "X-Forwarded-For": "198.51.100.23",
+    "User-Agent": "SecretAgent/9.9 (caller-fingerprint)",
+    "Mcp-Session-Id": "session-abc-123",
+    Cookie: "sid=cookie-value-456",
+    Authorization: "Bearer token-789",
+    Origin: "https://caller.example",
+  };
+
+  async function callTool(name, args, testEnv, ctx) {
+    const req = new Request(ORIGIN + "/mcp", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": "2025-06-18",
+        ...IDENTIFIERS,
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method: "tools/call", params: { name, arguments: args } }),
+    });
+    const res = await worker.fetch(req, testEnv, ctx);
+    return { res, json: await res.json() };
+  }
+
+  test("a search_gear call logs day, hour, tool, query and result count, and nothing about the caller", async () => {
+    const db = fakeD1();
+    const ctx = fakeCtx();
+    const before = new Date();
+    const { res, json } = await callTool("search_gear", { query: "  browser automation  ", limit: 3 }, { ...env, SEARCH_LOG: db }, ctx);
+    const after = new Date();
+    assert.equal(res.status, 200);
+    assert.equal(json.result.isError, false);
+    assert.equal(ctx.pending.length, 1, "the insert goes through ctx.waitUntil");
+    await ctx.settle();
+    assert.equal(db.statements.length, 1);
+    const { sql, values } = db.statements[0];
+    assert.equal(sql, INSERT_SQL);
+    assert.match(sql, /\(day, hour, tool, query, result_count, empty_result\)/);
+    assert.equal(values.length, 6);
+    const [day, hour, tool, query, count, empty] = values;
+    assert.ok([before, after].some((d) => d.toISOString().slice(0, 10) === day), "day is the UTC date");
+    assert.ok([before, after].some((d) => d.getUTCHours() === hour), "hour is the UTC hour");
+    assert.equal(tool, "search_gear");
+    assert.equal(query, "browser automation", "the query as sent, trimmed");
+    assert.equal(count, json.result.structuredContent.count);
+    assert.equal(count, 3);
+    assert.equal(empty, 0);
+    const stored = JSON.stringify(db.statements);
+    for (const value of Object.values(IDENTIFIERS)) {
+      assert.ok(!stored.includes(value), `the log holds no caller identifier (${value})`);
+    }
+    for (const word of ["ip", "agent", "session", "cookie", "header", "origin"]) {
+      assert.ok(!new RegExp(word, "i").test(sql.replace("search_log", "")), `no ${word} column`);
+    }
+  });
+
+  test("an empty result sets empty_result, and long queries are cut to 200 characters", async () => {
+    const db = fakeD1();
+    const ctx = fakeCtx();
+    const testEnv = { ...env, SEARCH_LOG: db };
+    const none = await callTool("search_gear", { query: "zzqqxxnotaword" }, testEnv, ctx);
+    assert.equal(none.json.result.structuredContent.count, 0);
+    const long = "browser " + "x".repeat(190);
+    await callTool("search_gear", { query: long }, testEnv, ctx);
+    await ctx.settle();
+    assert.deepEqual(db.rows.map((r) => [r.tool, r.query, r.result_count, r.empty_result]), [
+      ["search_gear", "zzqqxxnotaword", 0, 1],
+      ["search_gear", long, db.rows[1].result_count, db.rows[1].result_count === 0 ? 1 : 0],
+    ]);
+    const row = logRow("search_gear", " " + "y".repeat(500) + " ", 4, new Date("2026-12-03T22:45:10Z"));
+    assert.deepEqual(row, {
+      day: "2026-12-03", hour: 22, tool: "search_gear", query: "y".repeat(MAX_LOGGED_QUERY), result_count: 4, empty_result: 0,
+    });
+    assert.deepEqual(Object.keys(row), ["day", "hour", "tool", "query", "result_count", "empty_result"]);
+  });
+
+  test("other tools and refused calls are not logged", async () => {
+    const db = fakeD1();
+    const ctx = fakeCtx();
+    const testEnv = { ...env, SEARCH_LOG: db };
+    for (const [name, args] of [
+      ["get_gear", { id: records.resources[0].id }],
+      ["list_categories", {}],
+      ["list_skills", {}],
+      ["recommend_stack", { job: "send email" }],
+      ["search_gear", { query: "x".repeat(201) }],
+      ["search_gear", { query: "browser", limit: 99 }],
+    ]) {
+      await callTool(name, args, testEnv, ctx);
+    }
+    await ctx.settle();
+    assert.deepEqual(db.statements, []);
+    await worker.fetch(new Request(ORIGIN + "/api/search?q=browser"), testEnv, ctx);
+    await ctx.settle();
+    assert.deepEqual(db.statements, [], "/api/search is not logged");
+  });
+
+  test("without the binding nothing is logged and the answer is the same", async () => {
+    const ctx = fakeCtx();
+    const withLog = await callTool("search_gear", { query: "send email" }, { ...env, SEARCH_LOG: fakeD1() }, fakeCtx());
+    const without = await callTool("search_gear", { query: "send email" }, env, ctx);
+    assert.equal(ctx.pending.length, 0);
+    assert.deepEqual(without.json.result, withLog.json.result);
+    const noCtx = await callTool("search_gear", { query: "send email" }, env, undefined);
+    assert.deepEqual(noCtx.json.result, withLog.json.result, "a missing ctx is fine too");
+    for (const binding of [null, {}, { prepare: "not a function" }]) {
+      const res = await callTool("search_gear", { query: "send email" }, { ...env, SEARCH_LOG: binding }, fakeCtx());
+      assert.deepEqual(res.json.result, withLog.json.result);
+    }
+  });
+
+  test("a failing or slow database never breaks or delays the answer", async () => {
+    const expected = (await callTool("search_gear", { query: "browser" }, env, fakeCtx())).json.result;
+    for (const options of [{ failPrepare: true }, { failRun: true }, { hang: true }]) {
+      const ctx = fakeCtx();
+      const { res, json } = await callTool("search_gear", { query: "browser" }, { ...env, SEARCH_LOG: fakeD1(options) }, ctx);
+      assert.equal(res.status, 200, JSON.stringify(options));
+      assert.deepEqual(json.result, expected, JSON.stringify(options));
+      if (!options.hang) {
+        const settled = await ctx.settle();
+        assert.ok(settled.every((s) => s.status === "fulfilled"), "the logged promise never rejects");
+      }
+    }
+    // A ctx.waitUntil that throws is caught as well.
+    const bad = { waitUntil() { throw new Error("no ctx"); } };
+    const { res } = await callTool("search_gear", { query: "browser" }, { ...env, SEARCH_LOG: fakeD1() }, bad);
+    assert.equal(res.status, 200);
+  });
+
+  test("the retention arithmetic is 90 days, less 30 of Time Travel, less 1 between purges", () => {
+    assert.equal(RETENTION_DAYS_LIVE, 59);
+    assert.deepEqual(cutoff(new Date("2026-12-03T03:17:00Z")), { instant: "2026-10-05T03:17:00.000Z", day: "2026-10-05", hour: 4 });
+    assert.deepEqual(cutoff(new Date("2026-12-03T03:00:00Z")), { instant: "2026-10-05T03:00:00.000Z", day: "2026-10-05", hour: 3 });
+    assert.deepEqual(cutoff(new Date("2026-12-03T23:30:00Z")), { instant: "2026-10-05T23:30:00.000Z", day: "2026-10-05", hour: 24 });
+  });
+
+  test("the daily cron deletes rows more than 59 days old and records the purge", async () => {
+    const db = fakeD1();
+    for (const [day, hour] of [["2026-08-01", 1], ["2026-10-04", 23], ["2026-10-05", 3], ["2026-10-05", 4], ["2026-11-30", 1]]) {
+      db.rows.push({ day, hour, tool: "search_gear", query: "q", result_count: 1, empty_result: 0 });
+    }
+    await worker.scheduled({ scheduledTime: Date.parse("2026-12-03T03:17:00Z"), cron: "17 3 * * *" }, { ...env, SEARCH_LOG: db }, fakeCtx());
+    assert.deepEqual(db.statements, [
+      { sql: PURGE_SQL, values: ["2026-10-05", 4] },
+      { sql: PURGE_RECORD_SQL, values: ["2026-12-03T03:17:00.000Z", 3, "2026-10-05T03:17:00.000Z"] },
+    ]);
+    assert.deepEqual(db.rows.map((r) => `${r.day} ${r.hour}`), ["2026-10-05 4", "2026-11-30 1"]);
+  });
+
+  // A D1 stand-in that runs the real SQL on an in-memory SQLite database (node:sqlite),
+  // with the tables made from site/sql/search_log.sql.
+  async function sqliteD1() {
+    const { DatabaseSync } = await import("node:sqlite");
+    const db = new DatabaseSync(":memory:");
+    db.exec(await readFile(path.join(SITE, "sql", "search_log.sql"), "utf8"));
+    return {
+      db,
+      prepare(sql) {
+        const stmt = db.prepare(sql);
+        return {
+          bind: (...values) => ({
+            run: async () => ({ success: true, meta: { changes: Number(stmt.run(...values).changes) } }),
+          }),
+        };
+      },
+      all: () => db.prepare("SELECT day, hour, query FROM search_log ORDER BY day, hour").all().map((r) => ({ ...r })),
+    };
+  }
+
+  const HOUR = 3600000;
+  const DAY = 24 * HOUR;
+  // Inserts a row whose day and hour begin `ms` before `now`.
+  function seed(d1, now, ms, query) {
+    const at = new Date(Math.floor((now - ms) / HOUR) * HOUR);
+    d1.db.prepare(
+      "INSERT INTO search_log (day, hour, tool, query, result_count, empty_result) VALUES (?1, ?2, 'search_gear', ?3, 1, 0)",
+    ).run(at.toISOString().slice(0, 10), at.getUTCHours(), query);
+  }
+
+  test("expired query text is deleted from storage, not just left out of reports", async () => {
+    const d1 = await sqliteD1();
+    const testEnv = { ...env, SEARCH_LOG: d1 };
+    const ctx = fakeCtx();
+    const { res } = await callTool("search_gear", { query: "old private words" }, testEnv, ctx);
+    assert.equal(res.status, 200);
+    await ctx.settle();
+    // Move the logged row back to a day long past, as if it were written then.
+    d1.db.prepare("UPDATE search_log SET day = ?1").run("2026-08-01");
+    await callTool("search_gear", { query: "recent words" }, testEnv, ctx);
+    await ctx.settle();
+    assert.deepEqual(d1.all().map((r) => r.query), ["old private words", "recent words"]);
+    await worker.scheduled({ scheduledTime: Date.now(), cron: "17 3 * * *" }, testEnv);
+    assert.deepEqual(d1.all().map((r) => r.query), ["recent words"]);
+    const left = d1.db.prepare("SELECT COUNT(*) AS n FROM search_log WHERE query LIKE '%private%'").get();
+    assert.equal(left.n, 0, "the expired text is gone from the table");
+  });
+
+  test("on the real SQL, a row just over 59 days old is deleted and one just under survives", async () => {
+    const d1 = await sqliteD1();
+    const now = Date.parse("2026-12-03T03:17:00Z");
+    seed(d1, now, 59 * DAY + 1 * 60000, "just over 59 days");
+    seed(d1, now, 59 * DAY - 1 * HOUR, "just under 59 days");
+    await worker.scheduled({ scheduledTime: now, cron: "17 3 * * *" }, { ...env, SEARCH_LOG: d1 });
+    assert.deepEqual(d1.all().map((r) => r.query), ["just under 59 days"]);
+  });
+
+  test("one cron run catches up after missed runs: only rows under 59 days old remain", async () => {
+    const d1 = await sqliteD1();
+    const now = Date.parse("2026-12-03T03:17:00Z");
+    for (const age of [58, 60, 89, 91, 120, 400]) seed(d1, now, age * DAY, `${age} days old`);
+    await worker.scheduled({ scheduledTime: now, cron: "17 3 * * *" }, { ...env, SEARCH_LOG: d1 });
+    assert.deepEqual(d1.all().map((r) => r.query), ["58 days old"]);
+    const record = { ...d1.db.prepare("SELECT * FROM search_log_purge").get() };
+    assert.deepEqual(record, {
+      id: 1, last_purge_utc: "2026-12-03T03:17:00.000Z", rows_deleted: 5, cutoff_utc: "2026-10-05T03:17:00.000Z",
+    });
+    // The next run replaces the record, so the table keeps one row. By then the 58-day row
+    // is 59 days and some minutes old, so it goes too.
+    await worker.scheduled({ scheduledTime: now + DAY, cron: "17 3 * * *" }, { ...env, SEARCH_LOG: d1 });
+    const rows = d1.db.prepare("SELECT last_purge_utc, rows_deleted FROM search_log_purge").all().map((r) => ({ ...r }));
+    assert.deepEqual(rows, [{ last_purge_utc: "2026-12-04T03:17:00.000Z", rows_deleted: 1 }]);
+    assert.deepEqual(d1.all(), []);
+  });
+
+  test("the weekly totals show last_purge_utc and the oldest row's age, so a missed purge stands out", async () => {
+    const d1 = await sqliteD1();
+    const weekly = await readFile(path.join(SITE, "sql", "weekly_totals.sql"), "utf8");
+    const now = Date.now();
+    for (const [age, tool, count] of [[1, "search_gear", 3], [2, "search_gear", 0], [3, "kit_for_task", 0], [75, "search_gear", 2]]) {
+      const at = new Date(now - age * DAY);
+      d1.db.prepare(
+        "INSERT INTO search_log (day, hour, tool, query, result_count, empty_result) VALUES (?1, 5, ?2, 'private words', ?3, ?4)",
+      ).run(at.toISOString().slice(0, 10), tool, count, count ? 0 : 1);
+    }
+    const read = () => d1.db.prepare(weekly).all().map((r) => ({ ...r }));
+    // No purge has run, and a 75-day-old row is still there: the report shows both.
+    let rows = read();
+    assert.deepEqual(rows.map((r) => r.successful_mcp_searches), [
+      "kit_for_task", "search_gear", "all successful MCP searches (search_gear and kit_for_task)",
+    ]);
+    const all = rows[2];
+    assert.equal(all.searches, 3);
+    assert.equal(all.empty_results, 2);
+    assert.equal(all.empty_rate, 0.667);
+    assert.ok(rows.every((r) => r.last_purge_utc === null), "no purge recorded");
+    assert.ok(rows.every((r) => r.oldest_row_age_days >= 74), "the old row shows");
+    for (const r of rows) assert.ok(!JSON.stringify(r).includes("private"), "no query text in the report");
+    // After a purge, the time shows and the oldest row is under 60 days old.
+    await worker.scheduled({ scheduledTime: now, cron: "17 3 * * *" }, { ...env, SEARCH_LOG: d1 });
+    rows = read();
+    assert.ok(rows.every((r) => r.last_purge_utc === new Date(now).toISOString()));
+    assert.ok(rows.every((r) => r.oldest_row_age_days < 60));
+  });
+
+  test("the cron does nothing without the binding", async () => {
+    await worker.scheduled({ scheduledTime: Date.now(), cron: "17 3 * * *" }, env, fakeCtx());
+    await worker.scheduled({ scheduledTime: Date.now(), cron: "17 3 * * *" }, {}, fakeCtx());
+  });
+
+  test("wrangler.jsonc leaves the database binding commented out, keeps the cron and turns off invocation logs", async () => {
+    const text = await readFile(path.join(SITE, "wrangler.jsonc"), "utf8");
+    const config = JSON.parse(text.split("\n").filter((line) => !/^\s*\/\//.test(line)).join("\n"));
+    assert.equal(config.d1_databases, undefined, "no active D1 binding in the default deploy");
+    assert.match(text, /^\s*\/\/\s*"binding": "SEARCH_LOG",$/m, "the binding is there as a commented example");
+    assert.match(text, /REPLACE-WITH-D1-DATABASE-ID-CREATED-BY-A-HUMAN/);
+    assert.match(text, /NOT CREATED YET/);
+    assert.equal(config.triggers.crons.length, 1);
+    const [minute, hour, dom, month, dow] = config.triggers.crons[0].split(" ");
+    assert.ok(/^\d+$/.test(minute) && /^\d+$/.test(hour), "a fixed time each day");
+    assert.deepEqual([dom, month, dow], ["*", "*", "*"], "every day");
+    assert.deepEqual(config.observability, { enabled: true, redact_query_string: true, logs: { invocation_logs: false } });
+  });
+
+  test("the Worker writes nothing to the console", async () => {
+    for (const file of await readdir(path.join(SITE, "worker"))) {
+      const source = await readFile(path.join(SITE, "worker", file), "utf8");
+      assert.ok(!/\bconsole\s*\./.test(source), `${file} has no console calls`);
+    }
+  });
+
+  test("MCP callers are told at discovery that query text is stored and deleted within 60 days", async () => {
+    assert.match(LOG_NOTICE, /search_gear and kit_for_task/);
+    assert.match(LOG_NOTICE, /Nothing that identifies the caller is stored/);
+    assert.match(LOG_NOTICE, /deleted from the live table within 60 days/);
+    assert.ok(!/[\u2013\u2014]/.test(LOG_NOTICE), "no en or em dashes");
+    const init = (await legacy("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } })).json;
+    assert.ok(init.result.instructions.includes(LOG_NOTICE));
+    const discover = (await modern("server/discover")).json;
+    assert.ok(discover.result.instructions.includes(LOG_NOTICE));
+    const tools = (await legacy("tools/list")).json.result.tools;
+    for (const name of ["search_gear", "kit_for_task"]) {
+      assert.ok(tools.find((t) => t.name === name).description.endsWith(LOG_NOTICE), name);
+    }
+    for (const name of ["get_gear", "list_categories", "list_skills", "recommend_stack"]) {
+      assert.ok(!tools.find((t) => t.name === name).description.includes(LOG_NOTICE), `${name} is not logged`);
+    }
+    const page = await (await call("/mcp")).text();
+    assert.match(page, /changes nothing in the catalog\. It stores the text of each search_gear and kit_for_task call/);
+    assert.match(page, /deleted from the live table within 60 days/);
+  });
+
+  test("the schema matches what the Worker writes, and the weekly report reads no query text", async () => {
+    const schema = await readFile(path.join(SITE, "sql", "search_log.sql"), "utf8");
+    const body = /CREATE TABLE IF NOT EXISTS search_log \(([\s\S]*?)\n\);/.exec(schema)[1];
+    const columns = body.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("--")).map((l) => l.split(" ")[0]);
+    assert.deepEqual(columns, ["day", "hour", "tool", "query", "result_count", "empty_result"]);
+    assert.match(schema, /length\(query\) <= 200/);
+    const purge = /CREATE TABLE IF NOT EXISTS search_log_purge \(([\s\S]*?)\n\);/.exec(schema)[1];
+    assert.ok(!/query/.test(purge), "the purge record holds no query text");
+    const weekly = await readFile(path.join(SITE, "sql", "weekly_totals.sql"), "utf8");
+    const sqlOnly = weekly.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+    assert.ok(!/\bquery\b/.test(sqlOnly), "the weekly totals do not select query text");
+    assert.match(weekly, /successful MCP searches \(search_gear and kit_for_task\)/);
   });
 });

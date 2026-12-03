@@ -4,7 +4,9 @@
 // Only the run_worker_first paths reach the Worker: the home page (for Markdown negotiation),
 // the MCP server, its server card (also at /.well-known/mcp/server-card.json), the JSON API and
 // its OpenAPI file. The Worker reads the catalog from these same assets through the ASSETS
-// binding and makes no other fetches.
+// binding and makes no other fetches. Once a human adds the SEARCH_LOG D1 binding (see the
+// commented block below), it writes one row per MCP search (no caller details), and a daily
+// cron deletes rows more than 59 days old.
 // Served on gearlist.build and www.gearlist.build as Worker custom domains.
 {
   "name": "gearlist-site",
@@ -26,7 +28,24 @@
       "simple": { "limit": 120, "period": 60 }
     }
   ],
-  "observability": { "enabled": true },
+  // Search log: day, hour, tool, query text and result count per search_gear or kit_for_task
+  // call, with nothing about the caller. Schema: sql/search_log.sql. Weekly totals:
+  // sql/weekly_totals.sql. The Worker skips logging while this binding is absent, so it is
+  // off by default. The database is NOT CREATED YET. To turn logging on, a human follows
+  // "Turn on the search log" in README.md, then uncomments this block with the real id:
+  // "d1_databases": [
+  //   {
+  //     "binding": "SEARCH_LOG",
+  //     "database_name": "gearlist-search-log",
+  //     "database_id": "REPLACE-WITH-D1-DATABASE-ID-CREATED-BY-A-HUMAN"
+  //   }
+  // ],
+  // Daily at 03:17 UTC: deletes search log rows more than 59 days old (scheduled() in
+  // worker/index.mjs). Without the binding it does nothing.
+  "triggers": { "crons": ["17 3 * * *"] },
+  // Invocation logs are off because they record each request URL, and /api/search URLs hold
+  // the search words. redact_query_string also strips query strings from any logs and traces.
+  "observability": { "enabled": true, "redact_query_string": true, "logs": { "invocation_logs": false } },
   "workers_dev": true,
   "routes": [
     { "pattern": "gearlist.build", "custom_domain": true },
