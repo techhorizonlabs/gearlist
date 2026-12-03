@@ -286,10 +286,68 @@ class BothEntryPointsRefuseTest(unittest.TestCase):
                 build_site.ROOT, build_site.DIST = saved
             message = str(stop.exception.code)
             # build_site.py names the first problem and counts the rest.
-            self.assertIn(f"{data['resources'][0]['id']}: connect item 1 has spaces at an end (3 more like this.)", message)
+            self.assertRegex(message, rf"{data['resources'][0]['id']}: connect item 1 has spaces at an end \(\d+ more like this\.\)")
             self.assertNotIn(MARKER, message)
             self.assertFalse((tmp / "dist").exists(), "no site was written")
             self.assertEqual(self.files_holding(tmp, {tmp / "resources.json"}), [])
+
+
+BYPASSES = [
+    ("connect", f"api.example.com/v1?api_key={MARKER}"),
+    ("links", f"https://h.example.com/x?a=1;token={MARKER}"),
+    ("links", f"https://h.example.com/x#access_token={MARKER}"),
+    ("connect", f'"https://h.example.com/x?a=1"&token={MARKER}'),
+]
+
+
+class ParserBypassTest(unittest.TestCase):
+    """Credential pairs without a scheme, after a semicolon, in a fragment, or after a quote are
+    refused by entry_fields, build.py and site/build_site.py, without repeating the value."""
+
+    def test_check_refuses_each_without_echo(self):
+        for key, item in BYPASSES:
+            found = problems(**{key: [item]})
+            self.assertTrue(found, item)
+            self.assertTrue(any("looks like a credential" in p for p in found), (item, found))
+            for p in found:
+                self.assertNotIn(MARKER, p)
+        found = problems(tasks=["curl host/x?token=abcdef"], cost="?session=abc")
+        self.assertIn("fixture: tasks item 1 holds a name=value pair whose name looks like a credential; leave it out", found)
+        self.assertIn("fixture: cost holds a name=value pair whose name looks like a credential; leave it out", found)
+
+    def test_both_entry_points_refuse_each(self):
+        for key, item in BYPASSES:
+            data = json.loads((ROOT / "resources.json").read_text())
+            first = data["resources"][0]
+            first[key] = [item]
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp = Path(tmp)
+                for name in ("build.py", "added_dates.py", "specs.py", "guides.py", "builds.py", "entry_fields.py",
+                             "stars-queue.json", "guides.json", "builds.json"):
+                    shutil.copy(ROOT / name, tmp / name)
+                (tmp / "resources.json").write_text(json.dumps(data))
+                out = subprocess.run([sys.executable, "build.py"], cwd=tmp, capture_output=True, text=True)
+                self.assertNotEqual(out.returncode, 0, item)
+                self.assertIn(f"{first['id']}: {key} item 1", out.stderr)
+                self.assertNotIn(MARKER, out.stderr + out.stdout)
+                self.assertFalse((tmp / "llms-full.txt").exists())
+                saved = build_site.ROOT, build_site.DIST
+                build_site.ROOT, build_site.DIST = tmp, tmp / "dist"
+                try:
+                    with self.assertRaises(SystemExit) as stop:
+                        build_site.main()
+                finally:
+                    build_site.ROOT, build_site.DIST = saved
+                self.assertIn(f"{first['id']}: {key} item 1", str(stop.exception.code))
+                self.assertNotIn(MARKER, str(stop.exception.code))
+                self.assertFalse((tmp / "dist").exists())
+
+    def test_public_text_still_passes(self):
+        self.assertEqual(problems(
+            links=["https://www.firecrawl.dev/pricing"],
+            auth="Needs FIRECRAWL_API_KEY.",
+            connect=["Hosted MCP (API key as Bearer token): https://mcp.firecrawl.dev/v2/mcp"],
+        ), [])
 
 
 class WhereTheFieldsShowTest(unittest.TestCase):

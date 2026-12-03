@@ -18,7 +18,7 @@ the full body (llms-full.txt, the entry page and its Markdown copy) and in get_g
 """
 import math
 import re
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import urlsplit
 
 # key: (label, kind, most items, longest item)
 FIELDS = {
@@ -81,9 +81,25 @@ HOSTNAME = re.compile(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+
 URL_IN_TEXT = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s'\"<>]+")
 
 
+# Any name=value pair in raw text, at the start or after ? & ; # or /, with or without a URL
+# scheme around it, so "host/x?token=abc" and "?a=1;token=abc" are both caught.
+PAIR_IN_TEXT = re.compile(r"(?:^|[?&;#/])([^=?&;#/\s'\"<>]+)=")
+
+
 def _credential_param(name):
-    name = name.strip().lower()
+    # Keep only what follows the last ? or /, so "x?token" or "path/token" is read as "token".
+    name = re.split(r"[?/]", name)[-1].strip().lower()
     return name in CREDENTIAL_PARAMS or any(part in name for part in CREDENTIAL_PARTS)
+
+
+def _params(section):
+    """Parameter names in a query or fragment, split on both & and ;."""
+    return [piece.split("=", 1)[0] for piece in re.split(r"[&;]", section) if "=" in piece]
+
+
+def credential_pair_in_text(text):
+    """True when the raw text holds a name=value pair whose name looks like a credential."""
+    return any(_credential_param(m.group(1)) for m in PAIR_IN_TEXT.finditer(text))
 
 
 def url_problem(url, https_only=False):
@@ -101,7 +117,7 @@ def url_problem(url, https_only=False):
     if https_only and (not host or host == "localhost" or not HOSTNAME.fullmatch(host)):
         return "needs a public host name with a dot, not localhost or an IP address"
     for section in (parts.query, parts.fragment):
-        for name, _ in parse_qsl(section, keep_blank_values=True):
+        for name in _params(section):
             if _credential_param(name):
                 return "has a query parameter whose name looks like a credential; leave it out"
     return None
@@ -137,6 +153,9 @@ def _item_problems(where, text, limit, key):
             why = url_problem(found)
             if why:
                 problems.append(f"{where} holds a URL that {why}")
+    # On the whole item, with or without a scheme, and wherever a quote falls.
+    if credential_pair_in_text(text):
+        problems.append(f"{where} holds a name=value pair whose name looks like a credential; leave it out")
     return problems
 
 
