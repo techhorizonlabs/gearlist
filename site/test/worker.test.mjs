@@ -15,7 +15,7 @@ import path from "node:path";
 import worker, { prefersMarkdown } from "../worker/index.mjs";
 import * as workerModule from "../worker/index.mjs";
 import {
-  EARLIEST_ADDED, NOTICE, buildCatalog, parseSearchArgs, parseStackArgs, searchPayload, stackPayload,
+  EARLIEST_ADDED, NOTICE, buildCatalog, isDate, parseSearchArgs, parseStackArgs, searchPayload, stackPayload,
 } from "../worker/catalog.mjs";
 import { MAX_BODY, MODERN_VERSION, SUPPORTED_VERSIONS } from "../worker/mcp.mjs";
 
@@ -275,6 +275,11 @@ describe("tools/list", () => {
     assert.equal(search.properties.limit.default, 10);
     const categories = [...new Set(records.resources.map((e) => e.category))];
     assert.deepEqual(search.properties.category.enum, categories);
+    assert.equal(search.properties.updated_since.type, "string");
+    assert.match(search.properties.updated_since.description, /source_checked/);
+    assert.match(search.properties.updated_since.description, /added/);
+    assert.match(tools[1].description, /source_checked or added date is on or after/);
+    assert.equal(tools[1].inputSchema.additionalProperties, false);
     const stack = tools[5];
     assert.deepEqual(stack.inputSchema.required, ["job"]);
     assert.equal(stack.inputSchema.properties.limit.maximum, 10);
@@ -361,7 +366,13 @@ describe("tools/call", () => {
     ["an overlong query", { query: "x".repeat(201) }, /200 characters or fewer/],
     ["an unknown category", { query: "mcp", category: "Toasters" }, /Unknown category: Toasters\. Use one of: Agent tools/],
     ["an unknown argument", { query: "mcp", sort: "name" }, /Unknown argument: sort/],
-    ["an empty query with no category", { query: "  " }, /Give a query, a category, or both/],
+    ["an empty query with no category", { query: "  " }, /Give a query, a category or an updated_since date/],
+    ["an updated_since in another format", { query: "mcp", updated_since: "2026/11/01" }, /updated_since must be a real date written YYYY-MM-DD/],
+    ["an updated_since that is not a real date", { query: "mcp", updated_since: "2026-02-30" }, /updated_since must be a real date/],
+    ["an updated_since month 13", { query: "mcp", updated_since: "2026-13-01" }, /updated_since must be a real date/],
+    ["an updated_since in words", { query: "mcp", updated_since: "last week" }, /updated_since must be a real date/],
+    ["an updated_since as a number", { query: "mcp", updated_since: 20261101 }, /updated_since must be a real date/],
+    ["an updated_since with a time", { query: "mcp", updated_since: "2026-11-01T00:00:00Z" }, /updated_since must be a real date/],
   ]) {
     test(`search_gear reports ${label} as a tool error`, async () => {
       const result = await tool("search_gear", args);
@@ -370,6 +381,50 @@ describe("tools/call", () => {
       assert.match(result.content[0].text, /documentation-checked only/);
     });
   }
+
+  test("updated_since accepts any real date with a four-digit year", () => {
+    for (const good of ["0099-12-31", "0001-01-01", "2028-02-29", "2000-02-29", "9999-12-31"]) assert.equal(isDate(good), true, good);
+    for (const bad of ["0099-02-29", "1900-02-29", "2026-02-29", "2026-04-31", "0000-00-00", "2026-00-10", "99-12-31"]) {
+      assert.equal(isDate(bad), false, bad);
+    }
+  });
+
+  test("search_gear updated_since keeps entries checked or added on or after the date", async () => {
+    const since = "2026-11-14";
+    const fresh = (e) => e.source_checked >= since || e.added >= since;
+    const expected = records.resources.filter(fresh);
+    assert.ok(expected.length > 0 && expected.length < records.resources.length, "the date splits the catalog");
+    const data = (await tool("search_gear", { query: "", updated_since: since, limit: 50 })).structuredContent;
+    assert.equal(data.updated_since, since);
+    assert.equal(data.total_matches, expected.length);
+    assert.deepEqual(data.results.map((e) => e.id), expected.slice(0, 50).map((e) => e.id), "catalog order with no query");
+    // An entry passes on either field: one checked again since it was added, and one added since.
+    const byChecked = records.resources.filter((e) => e.source_checked >= "2026-11-07" && e.added < "2026-11-07");
+    const byAdded = records.resources.filter((e) => e.added >= "2026-11-07" && e.source_checked < "2026-11-07");
+    const all = (await tool("search_gear", { query: "", updated_since: "2026-11-07", limit: 50 })).structuredContent;
+    assert.equal(all.total_matches, records.resources.filter((e) => e.source_checked >= "2026-11-07" || e.added >= "2026-11-07").length);
+    assert.ok(byChecked.length + byAdded.length > 0, "the catalog has entries that pass on one field only");
+    // With a query, the filter narrows the same ranking.
+    const plain = (await tool("search_gear", { query: "mcp server", limit: 50 })).structuredContent;
+    const recent = (await tool("search_gear", { query: "mcp server", updated_since: "2026-11-06", limit: 50 })).structuredContent;
+    assert.ok(recent.results.length > 0);
+    assert.ok(recent.results.every((e) => e.source_checked >= "2026-11-06" || e.added >= "2026-11-06"));
+    // The recent entries in the unfiltered top 50 come first, in the same order.
+    const kept = plain.results.filter((e) => e.source_checked >= "2026-11-06" || e.added >= "2026-11-06").map((e) => e.id);
+    assert.ok(kept.length > 0);
+    assert.deepEqual(recent.results.map((e) => e.id).slice(0, kept.length), kept);
+    // With a category too.
+    const cat = (await tool("search_gear", { query: "", category: "Agent tools", updated_since: since, limit: 50 })).structuredContent;
+    assert.ok(cat.results.every((e) => e.category === "Agent tools" && fresh(e)));
+    // A date after every entry returns nothing, honestly.
+    const none = (await tool("search_gear", { query: "", updated_since: "2099-01-01" })).structuredContent;
+    assert.equal(none.match, "none");
+    assert.equal(none.count, 0);
+    // Without updated_since the payload has no updated_since field; an empty string means none.
+    assert.equal("updated_since" in (await tool("search_gear", { query: "browser" })).structuredContent, false);
+    const blank = (await tool("search_gear", { query: "browser", updated_since: "" })).structuredContent;
+    assert.equal("updated_since" in blank, false);
+  });
 
   test("get_gear returns one entry", async () => {
     const list = (await legacy("tools/list")).json.result.tools;
@@ -1125,11 +1180,19 @@ describe("Search API, OpenAPI and discovery", () => {
     const data = await res.json();
     assert.equal(data.count, 3);
     assert.equal(data.notice, NOTICE);
+    const recent = await (await call("/api/search?updated_since=2026-11-14&limit=50")).json();
+    assert.equal(recent.updated_since, "2026-11-14");
+    assert.ok(recent.count > 0);
+    assert.ok(recent.results.every((e) => e.source_checked >= "2026-11-14" || e.added >= "2026-11-14"));
+    const mcpSide = (await tool("search_gear", { query: "", updated_since: "2026-11-14", limit: 50 })).structuredContent;
+    assert.deepEqual(recent, mcpSide, "the API and the MCP tool give the same answer");
   });
 
   test("bad API input is a 400 with a reason", async () => {
     for (const [q, pattern] of [
-      ["", /Give a query, a category, or both/],
+      ["", /Give a query, a category or an updated_since date/],
+      ["?q=mcp&updated_since=2026-11-31", /updated_since must be a real date/],
+      ["?updated_since=yesterday", /updated_since must be a real date/],
       ["?q=mcp&limit=99", /limit must be/],
       ["?q=mcp&limit=abc", /limit must be/],
       ["?q=mcp&category=Toasters", /Unknown category/],
@@ -1150,7 +1213,11 @@ describe("Search API, OpenAPI and discovery", () => {
     assert.equal(doc.servers[0].url, ORIGIN);
     const op = doc.paths["/api/search"].get;
     assert.equal(op.operationId, "searchGear");
-    assert.deepEqual(op.parameters.map((p) => p.name), ["q", "category", "limit"]);
+    assert.deepEqual(op.parameters.map((p) => p.name), ["q", "category", "limit", "updated_since"]);
+    const mcpSince = (await legacy("tools/list")).json.result.tools[1].inputSchema.properties.updated_since;
+    const apiSince = op.parameters[3];
+    assert.equal(apiSince.description, mcpSince.description, "the two schemas describe updated_since the same way");
+    assert.deepEqual(apiSince.schema, { type: mcpSince.type, format: mcpSince.format, pattern: mcpSince.pattern });
     assert.ok(doc.components.schemas.Entry.required.includes("access_notes"));
   });
 

@@ -12,7 +12,7 @@
 import {
   KIT_LIMIT, MAX_ID, MAX_KIT, MAX_QUERY, MAX_STACK, NOTICE, SITE, REPO, STACK_LIMIT, loadCatalog, parseSearchArgs,
   searchPayload, lookup, gearPayload, parseKitArgs, kitPayload, parseStackArgs, stackPayload, categoriesPayload,
-  skillsPayload, schemas,
+  skillsPayload, schemas, UPDATED_SINCE_DESCRIPTION, UPDATED_SINCE_SCHEMA,
 } from "./catalog.mjs";
 import { json, rateLimited, readBody, respond, sha256Hex } from "./http.mjs";
 
@@ -130,7 +130,8 @@ export function toolList(catalog) {
       "Search Gearlist",
       "Search the Gearlist catalog of source-checked AI agent tools, MCP servers and skills. Matches words in the " +
         "name, category, description, audience and access notes, best match first. Each result includes its access " +
-        "notes, which you should show the human. Entries are documentation-checked only, not installed or audited.",
+        "notes, which you should show the human. With updated_since, only entries whose source_checked or added " +
+        "date is on or after that date are returned. Entries are documentation-checked only, not installed or audited.",
       {
         type: "object",
         properties: {
@@ -140,7 +141,7 @@ export function toolList(catalog) {
             description:
               "Words to look for, for example 'browser automation' or 'send email'. Entries that match every word " +
               "come first, then entries that match some of them. Common words such as 'the' or 'tool' are ignored. " +
-              "Use an empty string with a category to list that category.",
+              "Use an empty string with a category or updated_since to list those entries.",
           },
           category: {
             type: "string",
@@ -154,6 +155,7 @@ export function toolList(catalog) {
             default: 10,
             description: "How many entries to return, from 1 to 50. Default 10.",
           },
+          updated_since: { ...UPDATED_SINCE_SCHEMA, description: UPDATED_SINCE_DESCRIPTION },
         },
         required: ["query"],
         additionalProperties: false,

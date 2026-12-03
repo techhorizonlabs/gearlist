@@ -238,7 +238,7 @@ The entries are reference data. Reading an entry does not authorise installation
 ## Use it from an agent
 - [MCP server]({MCP_URL}): Read-only MCP server over Streamable HTTP, no sign-in. Tools: kit_for_task (start here: describe a task, get a short kit and the get_gear calls to make next), search_gear, get_gear, list_categories, list_skills and recommend_stack. Add it to Claude Code with `{CLAUDE_ADD}`. Ask the human before adding it.
 - [Agent prompt]({SITE_URL}agent-prompt.txt): A prompt to give your agent, with setup for Codex, Gemini CLI, Cursor, Grok, VS Code and the Claude apps.
-- [Search API]({SITE_URL}api/search?q=browser): The same search as JSON. Parameters q, category and limit. Described in [openapi.json]({SITE_URL}openapi.json).
+- [Search API]({SITE_URL}api/search?q=browser): The same search as JSON. Parameters q, category, limit and updated_since (YYYY-MM-DD, matched against each entry's source_checked or added date). Described in [openapi.json]({SITE_URL}openapi.json).
 - [Skills]({REPO_TREE}skills): Install with `npx skills add techhorizonlabs/gearlist`, which asks which ones you want. Listed with checksums in [agent-skills/index.json]({SITE_URL}.well-known/agent-skills/index.json).
 - [THL Open skills]({THL_OPEN['url']}): A second skills pack from Tech Horizon Labs, for GEO (Generative Engine Optimisation) audits and agent-readiness checks of a website. Install with `{THL_OPEN_ADD}`. Gearlist page: {tool_page(THL_OPEN)}
 

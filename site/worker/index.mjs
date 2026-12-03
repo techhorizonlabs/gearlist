@@ -10,7 +10,7 @@
 // Read-only: no stored data, no secrets, and no fetches beyond the ASSETS binding.
 // The only state is the per-IP counter kept by the RATE_LIMITER binding.
 
-import { NOTICE, SITE, REPO, loadCatalog, parseSearchArgs, searchPayload, schemas } from "./catalog.mjs";
+import { NOTICE, SITE, REPO, UPDATED_SINCE_DESCRIPTION, UPDATED_SINCE_SCHEMA, loadCatalog, parseSearchArgs, searchPayload, schemas } from "./catalog.mjs";
 import { SERVER_INFO, handleMcp, handleServerCard } from "./mcp.mjs";
 import { addVary, json, rateLimited, respond } from "./http.mjs";
 
@@ -85,6 +85,7 @@ async function apiSearch(request, env, url) {
   const args = {
     query: p.get("q") ?? "",
     category: p.get("category") ?? undefined,
+    updated_since: p.get("updated_since") ?? undefined,
     limit: limit === null ? undefined : /^\d{1,3}$/.test(limit) ? Number(limit) : NaN,
   };
   const catalog = await loadCatalog(env);
@@ -125,7 +126,7 @@ export function openApi(catalog) {
             {
               name: "q",
               in: "query",
-              description: "Words to look for. May be empty when category is set.",
+              description: "Words to look for. May be empty when category or updated_since is set.",
               schema: { type: "string", maxLength: 200 },
             },
             {
@@ -139,6 +140,12 @@ export function openApi(catalog) {
               in: "query",
               description: "How many entries to return.",
               schema: { type: "integer", minimum: 1, maximum: 50, default: 10 },
+            },
+            {
+              name: "updated_since",
+              in: "query",
+              description: UPDATED_SINCE_DESCRIPTION,
+              schema: UPDATED_SINCE_SCHEMA,
             },
           ],
           responses: {
