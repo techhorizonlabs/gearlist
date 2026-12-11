@@ -24,7 +24,7 @@ Use the same ladder across sectors; set the minimum control profile separately f
 | **A. Cloud-assisted basic endpoint** | Managed 16 GB / 512 GB business laptop; approved cloud transcription/summarisation | Standard office work; the device records or uploads only when an approved service and workflow permit it | Local storage and a capable browser do not mean local AI. Cloud data handling depends on the service contract, settings and workflow. |
 | **B. Local transcription endpoint** | Recent business laptop, preferably 32 GB / 1 TB; CPU or integrated GPU acceleration | Batch transcription of one meeting at a time using a speech-recognition model; drafts with timestamps | Speed and battery impact vary. A laptop is not a shared multi-user server. Transcription does not itself produce a reliable summary. |
 | **C. Upgradeable or power-user endpoint** | Business laptop with verified replaceable RAM/SSD; 32 GB / 1 TB baseline, higher capacity if the workload demonstrates need | Frequent local transcription, development or testing small local language models | Upgradeability is SKU-specific. More system RAM does not equal GPU VRAM or guarantee fast summarisation. |
-| **D. Shared inference appliance** | High-unified-memory Apple host or supported NVIDIA GPU workstation/server behind a controlled service | Queued processing, shared transcription and small/medium-model summarisation where volume and concurrency justify it | Requires identity, authorization, network isolation, patching, monitoring, backups, support ownership and tested capacity. It is not compliant by virtue of being on-premises. |
+| **D. Shared inference appliance** | High-unified-memory Apple host or supported NVIDIA GPU workstation/server behind a controlled service | Queued processing, shared transcription and small/medium-model summarisation where volume and concurrency justify it | Requires identity, authorisation, network isolation, patching, monitoring, backups, support ownership and tested capacity. It is not compliant by virtue of being on-premises. |
 
 Always report speech recognition and language-model summarisation separately. Recordings can be transcribed locally on modest devices while summarisation remains cloud-assisted or is sent to a controlled shared host. State model, quantisation, language, audio duration, turnaround time and concurrency in results.
 
@@ -40,7 +40,7 @@ Examples may include financial advice, accounting, legal, health, insurance and 
 - Recording notice/consent process and permitted meeting types.
 - Processing location, subprocessors, access and retention/deletion terms.
 - Identity, MFA, device management, encryption, patching, endpoint protection and auditability.
-- Matter/client-level authorization; no cross-client retrieval by default.
+- Matter/client-level authorisation; no cross-client retrieval by default.
 - Approved record system, human review, correction trail and retention decision.
 - Supplier support location, escalation path, warranty, repair/loaner, incident notification and end-of-life.
 - Applicable framework mapping, such as ACSC Essential Eight maturity guidance; mapping is not evidence of compliance.
@@ -59,7 +59,7 @@ Examples may include trades, retail, agencies and creators. “Less regulated”
 
 ### Enterprise/team procurement extension
 
-For a multi-office or larger buyer, add fleet enrollment/staging, identity integration, asset inventory, application compatibility, standard images, shipping, spare/loaner pool, lifecycle refresh, support geography/SLA, deployment capacity, accessibility, sustainability and exit/data portability. Require a like-for-like written quote; public retail price is not a fleet quote. Gearlist can structure the comparison, but the customer should own supplier selection, purchasing, account ownership and acceptance.
+For a multi-office or larger buyer, add fleet enrolment/staging, identity integration, asset inventory, application compatibility, standard images, shipping, spare/loaner pool, lifecycle refresh, support geography/SLA, deployment capacity, accessibility, sustainability and exit/data portability. Require a like-for-like written quote; public retail price is not a fleet quote. Gearlist can structure the comparison, but the customer should own supplier selection, purchasing, account ownership and acceptance.
 
 ## 4. Evaluation method
 
@@ -97,7 +97,7 @@ Publish the dimension results and profile weights. Avoid one universal “best d
 1. Use a licensed, consented, synthetic or otherwise approved test recording. Publish the script, speaker count, accent/language, audio conditions and test-data rights; do not publish identifiable client audio or transcripts.
 2. Provide a verified reference transcript. Report word error rate (WER) and a short error taxonomy (names, numbers, product terms, omissions, speaker attribution). Do not treat diarisation labels as proof of identity.
 3. Use a fixed summary task and rubric: factual accuracy, coverage of decisions/actions/open questions, unsupported claims, correct names/numbers, readability and citation to transcript timestamps.
-4. Record endpoint SKU, RAM/VRAM, OS, drivers, model/version, quantisation, settings, network state, audio length, runtime, energy/thermal behavior where available, and whether the test was local or cloud.
+4. Record endpoint SKU, RAM/VRAM, OS, drivers, model/version, quantisation, settings, network state, audio length, runtime, energy/thermal behaviour where available, and whether the test was local or cloud.
 5. Repeat at least three runs for performance; report median and range. Test one job and the intended concurrency separately.
 6. Have a human reviewer score summaries blind to device where practical. Publish rubric, sample size and limitations.
 7. Label results **tested on this configuration**; do not extrapolate silently to a device family or a different model.
@@ -118,38 +118,17 @@ Publish the dimension results and profile weights. Avoid one universal “best d
 
 ## 7. Open-source and reuse model
 
-Recommended split for review:
+This standard is published under:
 
 - **Standard text and checklists:** Creative Commons Attribution 4.0 International (CC BY 4.0), so others may copy and adapt with attribution.
-- **Evaluation scripts and automation:** Apache License 2.0, subject to dependency/license review.
+- **Evaluation scripts and automation:** the MIT licence, like the rest of the Gearlist repository.
 - **Test data:** publish only if its own rights and privacy basis permit; prefer generated/synthetic material and publish the generation method.
-- **Gearlist name and logo:** keep trademarks separate from the open license. Reuse of the standard should not imply Gearlist endorsement or certification.
-- **Contributions:** require a contribution guide, source/evidence requirements, reviewer process, disclosure of vendor relationships and a clear way to correct or challenge a result.
+- **Gearlist name and logo:** not covered by either licence. Reuse of the standard should not imply Gearlist endorsement or certification.
+- **Contributions:** by pull request under the repository's CONTRIBUTING.md, with sources for every claim and any vendor relationship disclosed. The same route corrects or challenges a result.
 
-Do not put a customer's name, staff, internal documents, client material or supplier-account discounts into a public copy of this standard. A named case study needs written approval from that organisation.
+If you adapt it, do not put a customer's name, staff, internal documents, client material or supplier-account discounts into a public copy. A named case study needs written approval from that organisation.
 
-## 8. Proposed Gearlist expansion path
-
-1. **Standard (public, reusable):** capability ladder, protocol, evidence labels, score dimensions and weekly changelog.
-2. **Sector packs (public templates):** regulated/sensitive and general-SME checklists, clearly marked as decision aids rather than legal determinations.
-3. **Team assessment (customer-specific):** inventory, requirements workshop, shortlisted configurations, risk/control mapping and a like-for-like quote template.
-4. **Pilot and acceptance:** run the test kit against customer-approved workloads and acceptance criteria; document exceptions and rollback.
-5. **Procurement support:** customer-controlled quote comparison, deployment/support evaluation and total-cost model. Disclose referral/commission arrangements and avoid implying independent ranking if Gearlist is paid by a supplier.
-6. **Lifecycle review:** quarterly review of fleet, support, model changes and policy; weekly public price refresh remains separate from customer-specific revalidation.
-
-The open standard can build trust and useful inbound interest, but search visibility may follow. Neither is a reason to bias a test result or present the page as a compliance badge.
-
-## 9. First release checklist
-
-- [ ] Confirm name and trademark use; approve CC BY 4.0 / Apache 2.0 split.
-- [ ] Have security/privacy reviewer validate sector-pack language and jurisdiction notes.
-- [ ] Freeze a test protocol and synthetic/approved test set before scoring products.
-- [ ] Publish the evidence labels and mark all untested devices spec-derived.
-- [ ] Use exact SKUs and dated public prices; quote-only fields remain explicitly unfilled.
-- [ ] Review conflict-of-interest and supplier-sponsorship disclosures.
-- [ ] Get written approval before naming any customer or using a client example.
-
-## Sources for the first draft
+## Sources
 
 - OAIC, [Guidance on privacy and the use of commercially available AI products](https://www.oaic.gov.au/privacy/privacy-guidance-for-organisations-and-government-agencies/guidance-on-privacy-and-the-use-of-commercially-available-ai-products), accessed 11 Dec 2026.
 - Australian Cyber Security Centre, [Essential Eight](https://www.cyber.gov.au/resources-business-and-government/essential-cyber-security/essential-eight), accessed 11 Dec 2026.
