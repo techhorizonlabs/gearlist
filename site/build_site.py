@@ -2379,16 +2379,11 @@ def build_about(groups, assets, render_og):
 
 # Standards: copyable method documents kept as Markdown in standards/ (CC BY 4.0 text), each served at
 # /standards/<id>/ with its source copied to /standards/<id>.md. The page is rendered from that file, so
-# a wording change is a change to the Markdown only. STANDARDS lists (id, title, description, updated).
+# a wording change is a change to the Markdown only. standards/index.json lists each one; build.py reads it too.
 STANDARDS_DIR = ROOT / "standards"
 STANDARDS = [
-    (
-        "office-ai-devices",
-        "Office AI device standard: choosing devices for transcription and summaries",
-        "A copyable method for comparing laptops and shared AI hosts for meeting transcription and summaries, "
-        "with evidence labels, a test kit and checklists for regulated and general businesses.",
-        "2026-12-11",
-    ),
+    (d["id"], d["title"], d["description"], d["updated"])
+    for d in json.loads((STANDARDS_DIR / "index.json").read_text(encoding="utf-8"))["standards"]
 ]
 
 
@@ -2706,6 +2701,11 @@ def render_headers(script_hashes, style_hash):
 
 /{BUILDS}/:id.json
   Access-Control-Allow-Origin: *
+
+/standards/:id.md
+  Content-Type: text/markdown; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Link: <{BASE_URL}standards/:id/>; rel="canonical"
 
 {NEW_MD_PATH}
   Content-Type: text/markdown; charset=utf-8

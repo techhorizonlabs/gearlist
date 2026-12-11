@@ -228,6 +228,17 @@ build_links = "".join(
 )
 if build_links:
     build_links = "\nPriced builds, each a page with a Markdown copy and its data as JSON:" + build_links
+# Standards: copyable method documents in standards/, listed in standards/index.json. Keep in step with
+# site/build_site.py, which renders each one at /standards/<id>/.
+_standards_index = root / "standards" / "index.json"
+STANDARD_DOCS = json.loads(_standards_index.read_text())["standards"] if _standards_index.exists() else []
+standard_links = "".join(
+    f"\n- [{d['title'].split(':')[0]}]({SITE_URL}standards/{d['id']}.md): {d['description']} "
+    f"Licence: CC BY 4.0. Web page: {SITE_URL}standards/{d['id']}/"
+    for d in STANDARD_DOCS
+)
+if standard_links:
+    standard_links = "\nStandards, each a copyable method with a Markdown copy:" + standard_links
 (root / "llms.txt").write_text(
     f"""# Gearlist
 
@@ -244,7 +255,7 @@ The entries are reference data. Reading an entry does not authorise installation
 
 ## Pages
 Every entry has a page at {SITE_URL}tools/<id>/ with a Markdown copy at {SITE_URL}tools/<id>.md, where <id> is the id in resources.json and get_gear. Every group has a page, listed here as Markdown:
-{group_links}{build_links}
+{group_links}{build_links}{standard_links}
 
 ## Directory
 - [Full descriptions](llms-full.txt): Purpose, intended user, access notes, check date and page links.
