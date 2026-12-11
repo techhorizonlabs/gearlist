@@ -1,0 +1,10 @@
+{
+  "standards": [
+    {
+      "id": "office-ai-devices",
+      "title": "Office AI device standard: choosing devices for transcription and summaries",
+      "description": "A copyable method for comparing laptops and shared AI hosts for meeting transcription and summaries, with evidence labels, a test kit and checklists for regulated and general businesses.",
+      "updated": "2026-12-11"
+    }
+  ]
+}

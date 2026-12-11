@@ -28,6 +28,7 @@ SKILLS = ROOT / "skills"
 # earliest date Gearlist records. build.py uses the same module.
 sys.path.insert(0, str(ROOT))
 import added_dates  # noqa: E402
+import standards_index  # noqa: E402
 import specs  # noqa: E402
 import guides  # noqa: E402
 import builds  # noqa: E402
@@ -2377,6 +2378,176 @@ def build_about(groups, assets, render_og):
     (DIST / ABOUT_MD_PATH.lstrip("/")).write_text(render_about_md(og), encoding="utf-8")
 
 
+# Standards: copyable method documents kept as Markdown in standards/ (CC BY 4.0 text), each served at
+# /standards/<id>/ with its source copied to /standards/<id>.md. The page is rendered from that file, so
+# a wording change is a change to the Markdown only. standards/index.json lists each one; build.py reads it too.
+STANDARDS_DIR = ROOT / "standards"
+STANDARDS = [(d["id"], d["title"], d["description"], d["updated"]) for d in standards_index.load(ROOT)]
+
+
+def standard_path(sid):
+    return f"/standards/{sid}/"
+
+
+def standard_md_path(sid):
+    return f"/standards/{sid}.md"
+
+
+def md_inline(text):
+    """Escapes text and turns **bold**, `code` and [label](https://...) into HTML.
+
+    Only https links become anchors. Their destination is checked before anything is formatted, then
+    escaped for a quoted attribute; any other link is left as escaped text.
+    """
+    out, pos = [], 0
+    for m in re.finditer(r"\[([^\]]+)\]\(([^)\s]+)\)", text):
+        out.append(md_emphasis(text[pos:m.start()]))
+        label, href = m.group(1), m.group(2)
+        if re.fullmatch(r"https://[A-Za-z0-9.-]+(?::\d+)?(?:/[^\s\"'<>]*)?", href):
+            out.append(f'<a href="{html.escape(href, quote=True)}">{md_emphasis(label)}</a>')
+        else:
+            out.append(md_emphasis(m.group(0)))
+        pos = m.end()
+    out.append(md_emphasis(text[pos:]))
+    return "".join(out)
+
+
+def md_emphasis(text):
+    out = esc(text)
+    out = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", out)
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
+
+
+MD_BLOCK_START = re.compile(r"(#{1,6} |\||- |\d+\. )")
+
+
+def md_blocks_html(lines, source="standard"):
+    """A small Markdown renderer for the standards files: headings two to four, paragraphs, lists, task
+    lists and tables. Anything else stops the build with a message, so an unsupported line can never
+    loop or render half-formed."""
+    lines = [line.rstrip() for line in lines]  # one normalised copy for every decision below
+    html_out, i, n = [], 0, len(lines)
+    while i < n:
+        line = lines[i]
+        if not line.strip():
+            i += 1
+            continue
+        if re.match(r"#{1,6} ", line):
+            m = re.match(r"(#{2,4}) (.+)", line)
+            if not m:
+                fail(f"{source}: line {i + 1} uses a heading level this renderer does not support: {line[:60]!r}")
+            level = len(m.group(1))
+            anchor = slug(re.sub(r"^\d+\.\s*", "", m.group(2)))
+            html_out.append(f'<h{level} id="h-{anchor}">{md_inline(m.group(2))}</h{level}>')
+            i += 1
+            continue
+        if line.startswith("|"):
+            start, rows = i, []
+            while i < n and lines[i].startswith("|"):
+                cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+                if not all(re.fullmatch(r":?-+:?", c) for c in cells):
+                    rows.append(cells)
+                i += 1
+            if len(rows) < 2:
+                fail(f"{source}: the table at line {start + 1} needs a header row and at least one body row.")
+            head, body = rows[0], rows[1:]
+            th = "".join(f'<th scope="col">{md_inline(c)}</th>' for c in head)
+            trs = "".join("<tr>" + "".join(f"<td>{md_inline(c)}</td>" for c in r) + "</tr>" for r in body)
+            html_out.append(
+                '<div class="compare-wrap" tabindex="0" role="region" aria-label="Table">'
+                f'<table class="compare-table prose-table"><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table></div>'
+            )
+            continue
+        if re.match(r"(- |\d+\. )", line):
+            ordered = bool(re.match(r"\d+\. ", line))
+            items = []
+            while i < n and re.match(r"(- |\d+\. )", lines[i]):
+                item = re.sub(r"^(- |\d+\. )", "", lines[i].rstrip())
+                item = re.sub(r"^\[[ xX]\] ", "", item)
+                items.append(f"<li>{md_inline(item)}</li>")
+                i += 1
+            tag = "ol" if ordered else "ul"
+            html_out.append(f"<{tag}>{''.join(items)}</{tag}>")
+            continue
+        para = []
+        while i < n and lines[i].strip() and not MD_BLOCK_START.match(lines[i]):
+            para.append(lines[i].rstrip("\\").strip())
+            i += 1
+        if not para:
+            fail(f"{source}: line {i + 1} could not be read as Markdown: {line[:60]!r}")
+        html_out.append("<p>" + "<br>".join(md_inline(p) for p in para) + "</p>")
+    return "\n".join(html_out)
+
+
+def standard_ld(sid, title, description, updated, og):
+    url = absolute(standard_path(sid))
+    page = {
+        "@type": "TechArticle",
+        "@id": url,
+        "url": url,
+        "headline": title,
+        "description": description,
+        "inLanguage": "en-AU",
+        "isPartOf": WEBSITE_REF,
+        "breadcrumb": {"@id": url + "#breadcrumb"},
+        "primaryImageOfPage": image_ld(og),
+        "dateModified": updated,
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "publisher": {"@id": ORG["@id"]},
+    }
+    trail = breadcrumb_ld(url, [("Gearlist", BASE_URL), (title.split(":")[0], url)])
+    return {"@context": "https://schema.org", "@graph": [page, trail, *site_ld()]}
+
+
+def standards_nav(current):
+    """Links between the parts of a standard, shown when there is more than one file."""
+    if len(STANDARDS) < 2:
+        return ""
+    items = []
+    for sid, title, *_ in STANDARDS:
+        label = esc(title.split(":")[0])
+        if sid == current:
+            items.append(f'<li><a href="{standard_path(sid)}" aria-current="page">{label}</a></li>')
+        else:
+            items.append(f'<li><a href="{standard_path(sid)}">{label}</a></li>')
+    return f'<nav class="std-nav" aria-label="Parts of this standard"><ol>{"".join(items)}</ol></nav>'
+
+
+def build_standards(groups, assets):
+    """Writes /standards/<id>/ from standards/<id>.md, and copies the Markdown beside it."""
+    name, width, height = SITE_OG
+    og = (BASE_URL + name, width, height, OG_ALT)
+    for sid, title, description, updated in STANDARDS:
+        source = (STANDARDS_DIR / f"{sid}.md").read_text(encoding="utf-8")
+        lines = source.splitlines()
+        if not lines or not lines[0].startswith("# "):
+            fail(f"standards/{sid}.md must start with a '# ' heading.")
+        h1 = lines[0][2:].strip()
+        if "\u2014" in source or "\u2013" in source:
+            fail(f"standards/{sid}.md has an em or en dash. Gearlist wording uses neither.")
+        main = f"""<main id="main" class="page wrap c-teal">
+{crumbs([("Gearlist", "/"), (h1, None)])}
+<header class="page-head">
+<h1>{esc(h1)}</h1>
+</header>
+{standards_nav(sid)}
+<section class="about standard">
+{md_blocks_html(lines[1:], f'standards/{sid}.md')}
+</section>
+</main>"""
+        html = page_shell(
+            title=title, og_title=title, description=description, path=standard_path(sid),
+            md_path=standard_md_path(sid), og=og, ld=standard_ld(sid, title, description, updated, og),
+            main=main, groups=groups, **assets,
+        )
+        folder = DIST / standard_path(sid).strip("/")
+        folder.mkdir(parents=True)
+        (folder / "index.html").write_text(html, encoding="utf-8")
+        md = frontmatter([("title", title), ("description", description), ("url", absolute(standard_path(sid))),
+                          ("updated", updated), ("licence", "CC BY 4.0")])
+        (DIST / standard_md_path(sid).lstrip("/")).write_text("\n".join(md) + source, encoding="utf-8")
+
+
 def atom_time(iso):
     return f"{iso}T00:00:00Z"
 
@@ -2429,7 +2600,7 @@ def sitemap_index(rows):
 
 def page_urls(groups):
     """Every HTML page: the home page, What's new, About, the group pages, the build pages and the entry pages."""
-    return [BASE_URL, absolute(NEW_PATH), absolute(ABOUT_PATH)] + [absolute(group_path(g)) for g in groups] + [
+    return [BASE_URL, absolute(NEW_PATH), absolute(ABOUT_PATH)] + [absolute(standard_path(sid)) for sid, *_ in STANDARDS] + [absolute(group_path(g)) for g in groups] + [
         absolute(builds_path(b)) for g in groups for b in g["builds"]
     ] + [absolute(tool_path(e)) for g in groups for e in g["entries"]]
 
@@ -2528,6 +2699,11 @@ def render_headers(script_hashes, style_hash):
 
 /{BUILDS}/:id.json
   Access-Control-Allow-Origin: *
+
+/standards/:id.md
+  Content-Type: text/markdown; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Link: <{BASE_URL}standards/:id/>; rel="canonical"
 
 {NEW_MD_PATH}
   Content-Type: text/markdown; charset=utf-8
@@ -2885,7 +3061,7 @@ def write_sitemaps(data, groups):
     # A build page changes when its prices are read again.
     build_pages = [(absolute(builds_path(b)), b["data"]["source_checked"]) for g in groups for b in g["builds"]]
     maps = {
-        "sitemap-pages.xml": [(BASE_URL, updated), (absolute(NEW_PATH), newest), (absolute(ABOUT_PATH), ABOUT_UPDATED)]
+        "sitemap-pages.xml": [(BASE_URL, updated), (absolute(NEW_PATH), newest), (absolute(ABOUT_PATH), ABOUT_UPDATED)] + [(absolute(standard_path(sid)), upd) for sid, _, _, upd in STANDARDS]
         + build_pages
         + [(u, updated) for u in files],
         "sitemap-categories.xml": [(absolute(group_path(g)), g["updated"]) for g in groups],
@@ -2953,6 +3129,7 @@ def main():
     titles = build_pages(groups, assets, render_og)
     build_new(groups, assets, render_og)
     build_about(groups, assets, render_og)
+    build_standards(groups, assets)
     built = build_builds(groups, assets, render_og, titles)
 
     skills = build_skills()
