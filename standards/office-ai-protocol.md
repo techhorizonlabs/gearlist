@@ -10,9 +10,9 @@ Headcount bands are practical guidance, not legal or regulatory thresholds. Use 
 
 | Organisation size | Operating model |
 |---|---|
-| 1 to 5 people | One owner may ask, assess risk, decide and approve spend. Record the choice on one page. Use a qualified IT or professional adviser when the owner lacks relevant expertise. |
+| 1 to 5 people | One owner may ask, assess risk, decide and approve spend. Record the choice on one-page. Use a qualified IT or professional adviser when the owner lacks relevant expertise. |
 | 6 to 20 people | Name a requestor, technology owner and spend approver. The owner may hold more than one role, but record who performed each check. Keep a basic tool and asset register. |
-| 21 to 100 people | Use a cross functional decision group with business, technology, risk or privacy, finance and procurement representation. Keep a formal decision record, evidence, exceptions and review date. |
+| 21 to 100 people | Use a cross-functional decision group with business, technology, risk or privacy, finance and procurement representation. Keep a formal decision record, evidence, exceptions and review date. |
 | More than 100 people | Use delegated authority, formal procurement, architecture and security review, privacy and legal consultation where needed, vendor due diligence, asset and service registers, acceptance testing and audit trail. |
 
 The decision roles are:
@@ -32,17 +32,17 @@ The requestor states the need, affected users, current process, required outcome
 
 ### Requirements
 
-The business owner defines measurable requirements and non negotiable gates. The technology owner records device and application compatibility, identity and management, support, network and lifecycle needs. The risk reviewer identifies data classes, recording implications, service terms and any required internal or specialist approval.
+The business owner defines measurable requirements and non-negotiable gates. The technology owner records device and application compatibility, identity and management, support, network and lifecycle needs. The risk reviewer identifies data classes, recording implications, service terms and any required internal or specialist approval.
 
 ### Shortlist
 
 Compare at least two feasible options where the market allows. Use the same minimum specification and workload. Separate measured results from supplier statements, specification estimates and unknowns. Compare Australian availability, AUD including GST, stock date, warranty and local support.
 
-Refurbished or second hand devices can be considered when their lifecycle, condition and support evidence meet the same gates as new devices. Record seller, exact SKU, condition grade, serial or asset identity in the organisation's private record, invoice, battery health, firmware and operating system support, management lock status, return terms, warranty and local repair path. Exclude devices with an unresolved BIOS or activation lock, missing provenance, unsupported operating system or unclear warranty. Do not treat a low advertised price as value without inspection and a comparable total cost.
+Refurbished or second-hand devices can be considered when their lifecycle, condition and support evidence meet the same gates as new devices. Record seller, exact SKU, condition grade, serial or asset identity in the organisation's private record, invoice, battery health, firmware and operating system support, management lock status, return terms, warranty and local repair path. Exclude devices with an unresolved BIOS or activation lock, missing provenance, unsupported operating system or unclear warranty. Do not treat a low advertised price as value without inspection and a comparable total cost.
 
 ### Test
 
-Use synthetic, approved or de identified material. Define acceptance criteria before testing. Record the exact device, service plan, model, settings, data path, latency, quality, errors, user feedback, cost and limitations. For AI generated content, assess accuracy, omissions, unsupported claims, privacy and human correction effort.
+Use synthetic, approved or de-identified material. Define acceptance criteria before testing. Record the exact device, service plan, model, settings, data path, latency, quality, errors, user feedback, cost and limitations. For AI generated content, assess accuracy, omissions, unsupported claims, privacy and human correction effort.
 
 ### Approve
 
@@ -60,7 +60,7 @@ The technology owner registers, configures and secures the device or service, as
 
 ### Quarterly review
 
-The owner checks whether the need, product, price, security support, service terms, data location, model and workload have changed. Re test material changes. Renew, restrict, replace or retire the service and record the decision.
+The owner checks whether the need, product, price, security support, service terms, data location, model and workload have changed. Re-test material changes. Renew, restrict, replace or retire the service and record the decision.
 
 ## 3. Stay within the rules
 
@@ -74,7 +74,7 @@ Before approving or purchasing a device, service or AI workflow, the organisatio
 
 This checklist flags questions for the organisation to verify. It is not legal advice and does not certify that a decision complies with any law or contract.
 
-## 4. One page decision record
+## 4. One-page decision record
 
 | Field | Record |
 |---|---|

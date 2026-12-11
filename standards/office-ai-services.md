@@ -10,7 +10,7 @@ The organisation's size changes who performs the checks, not whether data handli
 
 | Organisation size | Proportionate service governance |
 |---|---|
-| 1 to 5 people | The owner records approved services and permitted information on one page. Use an organisational account for work data rather than an unmanaged personal account. |
+| 1 to 5 people | The owner records approved services and permitted information on one-page. Use an organisational account for work data rather than an unmanaged personal account. |
 | 6 to 20 people | Name a service owner and technology contact. Maintain a list of approved tools, plans, use cases and renewal dates. |
 | 21 to 100 people | Maintain a service register, risk and privacy review, access roles, contract evidence, retention settings, user training and quarterly review. |
 | More than 100 people | Use formal vendor risk, legal and security review, delegated approvals, data processing terms, identity integration, monitoring, audit, continuity, vendor exit and change management. |

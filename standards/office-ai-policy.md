@@ -15,7 +15,7 @@ Use the same principles at every size, but scale ownership and records to the ri
 
 | Organisation size | Suggested ownership and evidence |
 |---|---|
-| 1 to 5 people | The owner may be policy owner, user and approver. Keep a one page list of approved tools, information limits and human review rules. Get specialist advice when the use or data is beyond the owner's capability. |
+| 1 to 5 people | The owner may be policy owner, user and approver. Keep a one-page list of approved tools, information limits and human review rules. Get specialist advice when the use or data is beyond the owner's capability. |
 | 6 to 20 people | Name a policy owner and technology contact. Record approved services, use cases and exceptions. A separate approver should review sensitive uses where practical. |
 | 21 to 100 people | Assign policy, technology, business, privacy or security and records responsibilities. Maintain an approved tool and workflow register, training and documented review. |
 | More than 100 people | Maintain formal governance, delegated approvals, risk and vendor registers, audit and incident processes, training, assurance and periodic review. |
