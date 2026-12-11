@@ -511,6 +511,14 @@ h1 {
 .about p, .about ol { margin: 0 0 .6rem; line-height: 1.55; }
 .about ol { padding-left: 1.5rem; }
 .about li + li { margin-top: .25rem; }
+/* Standards pages (standards/*.md). Lists and sub-headings inside the about-style prose. */
+.standard { max-width: 80ch; }
+.standard h2 { margin: 2rem 0 .5rem; }
+.standard h3 { margin: 1.4rem 0 .4rem; }
+.standard ul { margin: 0 0 .8rem; padding-left: 1.5rem; line-height: 1.55; }
+.standard ol + p, .standard ul + p { margin-top: .4rem; }
+.standard .compare-wrap { margin: .5rem 0 1rem; }
+.prose-table { min-width: 44rem; }
 .about a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
 /* Build pages (builds.json). Their tables reuse the comparison table and its scrolling frame. */
