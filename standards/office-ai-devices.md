@@ -6,7 +6,7 @@
 
 ## 1. Selection principles
 
-Select a complete office capability, not a processor name. A device must fit the work, approved applications, identity and management environment, support arrangements and three year cost.
+Select a complete office capability, not a processor name. A device must fit the work, approved applications, identity and management environment, support arrangements and three-year cost.
 
 - Keep the device and AI service decisions separate. A capable laptop does not approve a tool or data use.
 - Treat transcription and summarisation as separate workloads. Speech recognition converts audio to text; a language model interprets that text.
@@ -21,9 +21,9 @@ The headcount bands are operating guidance, not regulatory thresholds. Complexit
 
 | Organisation size | Proportionate approach |
 |---|---|
-| 1 to 5 people | The owner can request, assess and approve a device, using a one page record of workload, security needs, price and support. Ask an IT or professional adviser when the device or data risk is outside the owner's capability. |
+| 1 to 5 people | The owner can request, assess and approve a device, using a one-page record of workload, security needs, price and support. Ask an IT or professional adviser when the device or data risk is outside the owner's capability. |
 | 6 to 20 people | Name an IT decision owner and a separate budget approver where practical. Keep one device and AI service register, standard specifications and a short approval record. |
-| 21 to 100 people | Use a small cross functional review group for material purchases, with named technology, business, security or privacy, finance and procurement roles. Keep a register, test evidence, exceptions and lifecycle review dates. |
+| 21 to 100 people | Use a small cross-functional review group for material purchases, with named technology, business, security or privacy, finance and procurement roles. Keep a register, test evidence, exceptions and lifecycle review dates. |
 | More than 100 people | Use formal procurement and architecture governance, delegated financial authority, security and privacy review, vendor management, service acceptance, asset lifecycle and documented exception controls. |
 
 ## 3. How to choose
@@ -51,7 +51,7 @@ Decide whether a workflow should use an approved cloud service, local transcript
 | Secure baseline | Managed business laptop, Windows Pro or managed macOS, 16 GB memory and 512 GB SSD where the workload permits | Office work and approved cloud AI with human review | Not a local AI workstation. Confirm that memory and storage are sufficient for the user's applications and lifecycle. |
 | Mid tier | Business laptop, 32 GB memory and 1 TB SSD | Multitasking, local batch transcription, approved cloud or shared service summarisation | Local transcription speed varies with model, audio, thermal limits and processor. Not a multi user inference server. |
 | Future ready | Repairable or upgradeable business laptop, 32 GB or more, 1 TB or more, verified service manual and parts availability | Longer service life, replaceable storage or memory where supported, heavier professional workloads | Upgradeability is exact SKU and generation specific. Soldered memory cannot be upgraded later. Higher RAM does not mean dedicated GPU memory. |
-| Enterprise high end | High memory Apple Silicon host or supported NVIDIA workstation or server, with controlled service access | Shared queued transcription and summarisation after measured demand justifies a host | Hardware is only one component. Identity, matter permissions, network design, patching, audit, backup, support and model operations remain necessary. |
+| Enterprise high-end | High-memory Apple Silicon host or supported NVIDIA workstation or server, with controlled service access | Shared queued transcription and summarisation after measured demand justifies a host | Hardware is only one component. Identity, matter permissions, network design, patching, audit, backup, support and model operations remain necessary. |
 
 ## 5. Processor and platform comparison
 

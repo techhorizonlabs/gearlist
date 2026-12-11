@@ -42,7 +42,7 @@ Refurbished or second-hand devices can be considered when their lifecycle, condi
 
 ### Test
 
-Use synthetic, approved or de-identified material. Define acceptance criteria before testing. Record the exact device, service plan, model, settings, data path, latency, quality, errors, user feedback, cost and limitations. For AI generated content, assess accuracy, omissions, unsupported claims, privacy and human correction effort.
+Use synthetic, approved or de-identified material. Define acceptance criteria before testing. Record the exact device, service plan, model, settings, data path, latency, quality, errors, user feedback, cost and limitations. For AI-generated content, assess accuracy, omissions, unsupported claims, privacy and human correction effort.
 
 ### Approve
 

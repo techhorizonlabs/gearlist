@@ -89,11 +89,11 @@ Users must never, and no exception can permit them to:
 Unless the accountable owner approves a written exception, users must not:
 
 - Give an AI service authority to make a final decision or provide unsupervised professional advice.
-- Send AI generated client or public communications without human approval.
+- Send AI-generated client or public communications without human approval.
 - Let an AI system change or delete authoritative records without a controlled human approved process.
 - Use AI to infer sensitive traits about a person.
 - Upload data the tool is not approved to handle.
-- Rely on an AI generated citation, calculation, legal statement or source without checking it.
+- Rely on an AI-generated citation, calculation, legal statement or source without checking it.
 
 An internal exception cannot override the law, a contract or a professional duty.
 
