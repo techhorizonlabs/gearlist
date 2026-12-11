@@ -43,6 +43,23 @@ class StandardsTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             build_site.md_blocks_html(["| A | B |"])
 
+    def test_markers_with_trailing_whitespace_finish(self):
+        import threading
+        cases = [["- "], ["## "], ["1. "], ["| "], ["text", "-   ", "more"], ["#   "]]
+        for case in cases:
+            result = {}
+
+            def run():
+                try:
+                    result["html"] = build_site.md_blocks_html(case)
+                except SystemExit as exc:
+                    result["exit"] = exc
+
+            worker = threading.Thread(target=run, daemon=True)
+            worker.start()
+            worker.join(2)
+            self.assertFalse(worker.is_alive(), f"renderer did not finish on {case!r}")
+
     def test_every_line_is_consumed(self):
         html = build_site.md_blocks_html(["####### seven", "> quote", "#nospace", "plain"])
         self.assertIn("seven", html)

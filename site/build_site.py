@@ -2432,9 +2432,10 @@ def md_blocks_html(lines, source="standard"):
     """A small Markdown renderer for the standards files: headings two to four, paragraphs, lists, task
     lists and tables. Anything else stops the build with a message, so an unsupported line can never
     loop or render half-formed."""
+    lines = [line.rstrip() for line in lines]  # one normalised copy for every decision below
     html_out, i, n = [], 0, len(lines)
     while i < n:
-        line = lines[i].rstrip()
+        line = lines[i]
         if not line.strip():
             i += 1
             continue
@@ -2477,8 +2478,10 @@ def md_blocks_html(lines, source="standard"):
             continue
         para = []
         while i < n and lines[i].strip() and not MD_BLOCK_START.match(lines[i]):
-            para.append(lines[i].rstrip().rstrip("\\").strip())
+            para.append(lines[i].rstrip("\\").strip())
             i += 1
+        if not para:
+            fail(f"{source}: line {i + 1} could not be read as Markdown: {line[:60]!r}")
         html_out.append("<p>" + "<br>".join(md_inline(p) for p in para) + "</p>")
     return "\n".join(html_out)
 
