@@ -519,6 +519,9 @@ h1 {
 .standard ol + p, .standard ul + p { margin-top: .4rem; }
 .standard .compare-wrap { margin: .5rem 0 1rem; }
 .prose-table { min-width: 44rem; }
+.std-nav ol { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin: 0 0 1.5rem; }
+.std-nav a { display: inline-block; padding: .35rem .7rem; border: 1px solid var(--line); border-radius: 6px; text-decoration: none; font: 400 .8125rem var(--mono); }
+.std-nav a[aria-current="page"] { border-color: var(--gold); color: var(--cream); }
 .about a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
 /* Build pages (builds.json). Their tables reuse the comparison table and its scrolling frame. */

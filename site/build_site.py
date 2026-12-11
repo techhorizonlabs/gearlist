@@ -2506,6 +2506,20 @@ def standard_ld(sid, title, description, updated, og):
     return {"@context": "https://schema.org", "@graph": [page, trail, *site_ld()]}
 
 
+def standards_nav(current):
+    """Links between the parts of a standard, shown when there is more than one file."""
+    if len(STANDARDS) < 2:
+        return ""
+    items = []
+    for sid, title, *_ in STANDARDS:
+        label = esc(title.split(":")[0])
+        if sid == current:
+            items.append(f'<li><a href="{standard_path(sid)}" aria-current="page">{label}</a></li>')
+        else:
+            items.append(f'<li><a href="{standard_path(sid)}">{label}</a></li>')
+    return f'<nav class="std-nav" aria-label="Parts of this standard"><ol>{"".join(items)}</ol></nav>'
+
+
 def build_standards(groups, assets):
     """Writes /standards/<id>/ from standards/<id>.md, and copies the Markdown beside it."""
     name, width, height = SITE_OG
@@ -2523,6 +2537,7 @@ def build_standards(groups, assets):
 <header class="page-head">
 <h1>{esc(h1)}</h1>
 </header>
+{standards_nav(sid)}
 <section class="about standard">
 {md_blocks_html(lines[1:], f'standards/{sid}.md')}
 </section>
