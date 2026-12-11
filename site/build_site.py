@@ -2401,58 +2401,86 @@ def standard_md_path(sid):
 
 
 def md_inline(text):
-    """Escapes text, then turns **bold**, `code` and [label](https://...) into HTML."""
+    """Escapes text and turns **bold**, `code` and [label](https://...) into HTML.
+
+    Only https links become anchors. Their destination is checked before anything is formatted, then
+    escaped for a quoted attribute; any other link is left as escaped text.
+    """
+    out, pos = [], 0
+    for m in re.finditer(r"\[([^\]]+)\]\(([^)\s]+)\)", text):
+        out.append(md_emphasis(text[pos:m.start()]))
+        label, href = m.group(1), m.group(2)
+        if re.fullmatch(r"https://[A-Za-z0-9.-]+(?::\d+)?(?:/[^\s\"'<>]*)?", href):
+            out.append(f'<a href="{html.escape(href, quote=True)}">{md_emphasis(label)}</a>')
+        else:
+            out.append(md_emphasis(m.group(0)))
+        pos = m.end()
+    out.append(md_emphasis(text[pos:]))
+    return "".join(out)
+
+
+def md_emphasis(text):
     out = esc(text)
     out = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", out)
-    out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
-    out = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', out)
-    return out
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
 
 
-def md_blocks_html(lines):
-    """A small Markdown renderer for the standards files: headings, paragraphs, lists, task lists and tables."""
-    html, i, n = [], 0, len(lines)
+MD_BLOCK_START = re.compile(r"(#{1,6} |\||- |\d+\. )")
+
+
+def md_blocks_html(lines, source="standard"):
+    """A small Markdown renderer for the standards files: headings two to four, paragraphs, lists, task
+    lists and tables. Anything else stops the build with a message, so an unsupported line can never
+    loop or render half-formed."""
+    html_out, i, n = [], 0, len(lines)
     while i < n:
         line = lines[i].rstrip()
         if not line.strip():
             i += 1
             continue
-        m = re.match(r"(#{2,4}) (.+)", line)
-        if m:
+        if re.match(r"#{1,6} ", line):
+            m = re.match(r"(#{2,4}) (.+)", line)
+            if not m:
+                fail(f"{source}: line {i + 1} uses a heading level this renderer does not support: {line[:60]!r}")
             level = len(m.group(1))
             anchor = slug(re.sub(r"^\d+\.\s*", "", m.group(2)))
-            html.append(f'<h{level} id="h-{anchor}">{md_inline(m.group(2))}</h{level}>')
+            html_out.append(f'<h{level} id="h-{anchor}">{md_inline(m.group(2))}</h{level}>')
             i += 1
             continue
         if line.startswith("|"):
-            rows = []
+            start, rows = i, []
             while i < n and lines[i].startswith("|"):
                 cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
                 if not all(re.fullmatch(r":?-+:?", c) for c in cells):
                     rows.append(cells)
                 i += 1
+            if len(rows) < 2:
+                fail(f"{source}: the table at line {start + 1} needs a header row and at least one body row.")
             head, body = rows[0], rows[1:]
             th = "".join(f'<th scope="col">{md_inline(c)}</th>' for c in head)
             trs = "".join("<tr>" + "".join(f"<td>{md_inline(c)}</td>" for c in r) + "</tr>" for r in body)
-            html.append(f'<div class="compare-wrap" tabindex="0" role="region" aria-label="Table"><table class="compare-table prose-table"><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table></div>')
+            html_out.append(
+                '<div class="compare-wrap" tabindex="0" role="region" aria-label="Table">'
+                f'<table class="compare-table prose-table"><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table></div>'
+            )
             continue
         if re.match(r"(- |\d+\. )", line):
             ordered = bool(re.match(r"\d+\. ", line))
             items = []
             while i < n and re.match(r"(- |\d+\. )", lines[i]):
                 item = re.sub(r"^(- |\d+\. )", "", lines[i].rstrip())
-                item = re.sub(r"^\[ \] ", "", item)
+                item = re.sub(r"^\[[ xX]\] ", "", item)
                 items.append(f"<li>{md_inline(item)}</li>")
                 i += 1
             tag = "ol" if ordered else "ul"
-            html.append(f"<{tag}>{''.join(items)}</{tag}>")
+            html_out.append(f"<{tag}>{''.join(items)}</{tag}>")
             continue
         para = []
-        while i < n and lines[i].strip() and not re.match(r"(#{1,4} |\||- |\d+\. )", lines[i]):
+        while i < n and lines[i].strip() and not MD_BLOCK_START.match(lines[i]):
             para.append(lines[i].rstrip().rstrip("\\").strip())
             i += 1
-        html.append("<p>" + "<br>".join(md_inline(p) for p in para) + "</p>")
-    return "\n".join(html)
+        html_out.append("<p>" + "<br>".join(md_inline(p) for p in para) + "</p>")
+    return "\n".join(html_out)
 
 
 def standard_ld(sid, title, description, updated, og):
@@ -2493,7 +2521,7 @@ def build_standards(groups, assets):
 <h1>{esc(h1)}</h1>
 </header>
 <section class="about standard">
-{md_blocks_html(lines[1:])}
+{md_blocks_html(lines[1:], f'standards/{sid}.md')}
 </section>
 </main>"""
         html = page_shell(
