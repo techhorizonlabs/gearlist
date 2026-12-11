@@ -81,14 +81,21 @@ Recording a person or meeting requires an approved purpose and the organisation'
 
 AI output may be incomplete, inaccurate, out of date, biased or fabricated. Users remain responsible for checking work before it affects a person, client, financial decision, employment decision, professional judgement, external communication or organisational record.
 
-Unless a written exception is approved by the accountable owner, users must not:
+Users must never, and no exception can permit them to:
+
+- Put passwords, authentication codes, API keys or other secrets into a prompt, an uploaded file or an AI tool's memory. Where an approved integration needs a credential, supply it through the organisation's approved secrets mechanism, never through the AI tool itself.
+- Use AI to bypass identity, access or security controls, or to impersonate a person.
+
+Unless the accountable owner approves a written exception, users must not:
 
 - Give an AI service authority to make a final decision or provide unsupervised professional advice.
 - Send AI generated client or public communications without human approval.
 - Let an AI system change or delete authoritative records without a controlled human approved process.
-- Use AI to infer sensitive traits, impersonate a person or bypass identity, access or security controls.
-- Upload credentials, authentication codes, secrets or data the tool is not approved to handle.
+- Use AI to infer sensitive traits about a person.
+- Upload data the tool is not approved to handle.
 - Rely on an AI generated citation, calculation, legal statement or source without checking it.
+
+An internal exception cannot override the law, a contract or a professional duty.
 
 ## 8. Device and local AI controls
 
