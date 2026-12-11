@@ -7,6 +7,7 @@ from pathlib import Path
 from added_dates import check as check_added
 import specs
 import guides
+import standards_index
 import builds
 
 root = Path(__file__).parent
@@ -230,8 +231,7 @@ if build_links:
     build_links = "\nPriced builds, each a page with a Markdown copy and its data as JSON:" + build_links
 # Standards: copyable method documents in standards/, listed in standards/index.json. Keep in step with
 # site/build_site.py, which renders each one at /standards/<id>/.
-_standards_index = root / "standards" / "index.json"
-STANDARD_DOCS = json.loads(_standards_index.read_text())["standards"] if _standards_index.exists() else []
+STANDARD_DOCS = standards_index.load(root)
 standard_links = "".join(
     f"\n- [{d['title'].split(':')[0]}]({SITE_URL}standards/{d['id']}.md): {d['description']} "
     f"Licence: CC BY 4.0. Web page: {SITE_URL}standards/{d['id']}/"

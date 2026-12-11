@@ -6,6 +6,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "site"))
 import build_site  # noqa: E402
+sys.path.insert(0, str(ROOT))
+import standards_index  # noqa: E402
 
 
 class StandardsTest(unittest.TestCase):
@@ -70,6 +72,41 @@ class StandardsTest(unittest.TestCase):
         self.assertIn('<th scope="col">A</th>', html)
         self.assertIn("<td>2</td>", html)
         self.assertIn("<li>Check it</li>", html)
+
+
+def index(*ids):
+    return {"standards": [{"id": i, "title": "T", "description": "D", "updated": "2026-12-11"} for i in ids]}
+
+
+class StandardsIndexTest(unittest.TestCase):
+    def test_the_real_index_passes(self):
+        self.assertTrue(standards_index.load(ROOT))
+
+    def test_a_good_index_passes(self):
+        self.assertEqual(standards_index.check(index("office-ai-devices", "office-ai-picks")), [])
+
+    def test_bad_ids_are_rejected(self):
+        for bad in ["../secret", "a/b", "a\\b", 'x"y', "x'y", "Upper", "trailing-", "-lead", "two--hyphens",
+                    "with space", "", "dot.md", "\u00e9t\u00e9"]:
+            self.assertTrue(standards_index.check(index(bad)), bad)
+
+    def test_duplicates_are_rejected(self):
+        self.assertTrue(standards_index.check(index("same", "same")))
+
+    def test_missing_fields_and_bad_dates_are_rejected(self):
+        self.assertTrue(standards_index.check({"standards": [{"id": "ok"}]}))
+        bad_date = index("ok")
+        bad_date["standards"][0]["updated"] = "11 Dec"
+        self.assertTrue(standards_index.check(bad_date))
+        self.assertTrue(standards_index.check({"standards": "nope"}))
+
+    def test_load_stops_before_any_build_step(self):
+        import tempfile, json
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "standards").mkdir()
+            (Path(tmp) / "standards" / "index.json").write_text(json.dumps(index("../x")))
+            with self.assertRaises(SystemExit):
+                standards_index.load(tmp)
 
 
 if __name__ == "__main__":

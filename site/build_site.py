@@ -28,6 +28,7 @@ SKILLS = ROOT / "skills"
 # earliest date Gearlist records. build.py uses the same module.
 sys.path.insert(0, str(ROOT))
 import added_dates  # noqa: E402
+import standards_index  # noqa: E402
 import specs  # noqa: E402
 import guides  # noqa: E402
 import builds  # noqa: E402
@@ -2381,10 +2382,7 @@ def build_about(groups, assets, render_og):
 # /standards/<id>/ with its source copied to /standards/<id>.md. The page is rendered from that file, so
 # a wording change is a change to the Markdown only. standards/index.json lists each one; build.py reads it too.
 STANDARDS_DIR = ROOT / "standards"
-STANDARDS = [
-    (d["id"], d["title"], d["description"], d["updated"])
-    for d in json.loads((STANDARDS_DIR / "index.json").read_text(encoding="utf-8"))["standards"]
-]
+STANDARDS = [(d["id"], d["title"], d["description"], d["updated"]) for d in standards_index.load(ROOT)]
 
 
 def standard_path(sid):
