@@ -2,8 +2,32 @@
   "standards": [
     {
       "id": "office-ai-devices",
-      "title": "Office AI device standard: choosing devices for transcription and summaries",
-      "description": "A copyable method for comparing laptops and shared AI hosts for meeting transcription and summaries, with evidence labels, a test kit and checklists for regulated and general businesses.",
+      "title": "Office AI device standard: how to choose and test devices for AI work",
+      "description": "A copyable, vendor-neutral method for choosing laptops, desktops and shared AI hosts for transcription and summaries, with evidence labels, a test kit and a quarterly review.",
+      "updated": "2026-12-11"
+    },
+    {
+      "id": "office-ai-protocol",
+      "title": "Office IT and AI decision protocol: who asks, decides, checks and signs off",
+      "description": "The steps an internal team follows for each IT and AI decision, scaled from a five-person business to a large organisation, with a decision record template.",
+      "updated": "2026-12-11"
+    },
+    {
+      "id": "office-ai-picks",
+      "title": "Australian office AI device picks: dated shortlist by tier",
+      "description": "Dated Australian picks for budget, local AI-ready and high-capacity machines, plus two-in-ones, mini PCs, displays, docks and second-hand checks, with AUD prices and evidence labels.",
+      "updated": "2026-12-11"
+    },
+    {
+      "id": "office-ai-services",
+      "title": "Office AI services and workflow selection: comparing vendors and data handling",
+      "description": "How to choose an AI service and a transcription or summary workflow, comparing data handling, Australian data location, retention and contract terms.",
+      "updated": "2026-12-11"
+    },
+    {
+      "id": "office-ai-policy",
+      "title": "Office AI use policy template: a generic starting point",
+      "description": "A generic AI use policy an organisation can copy and adapt, covering approved tools, data classes, recording, human review, retention and incidents.",
       "updated": "2026-12-11"
     }
   ]
