@@ -1,139 +1,110 @@
 # Office AI device standard
 
-**Status:** Draft 0.1, 11 December 2026. Not a certification, and not approval for any purchase.  
-**Licence:** text and checklists under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Copy and adapt it with attribution to Gearlist.  
-**Scope:** A copyable method for comparing endpoint devices and shared inference options for workplace transcription and summarisation. It is not legal, privacy, cybersecurity, financial-services or procurement advice.
+**Status:** Public standard draft for Australian buyers.  
+**Updated:** 11 December 2026.  
+**Purpose:** A vendor-neutral method to select, test and review office devices for AI supported work. This method is not a compliance certification or legal advice. Buyers remain responsible for approving devices and workflows for their data and obligations.
 
-## 1. Purpose and principles
+## 1. Selection principles
 
-Use it to answer four separate questions about any device:
+Select a complete office capability, not a processor name. A device must fit the work, approved applications, identity and management environment, support arrangements and three year cost.
 
-1. What does this device do well for the intended workload?
-2. What data and operational controls are required to use it safely?
-3. What is the three-year cost and support burden?
-4. What has actually been tested, and what is only inferred from specifications?
+- Keep the device and AI service decisions separate. A capable laptop does not approve a tool or data use.
+- Treat transcription and summarisation as separate workloads. Speech recognition converts audio to text; a language model interprets that text.
+- Record exact model, configuration, SKU, Australian supplier, price including GST, stock observation date, warranty and service terms.
+- Mark each claim as tested, vendor stated, specification derived, quote required or unknown.
+- Do not promote a specification based estimate as a benchmark. Do not call a device compliant because it is local, encrypted or labelled AI PC.
+- Use the same test method across vendors and publish limitations, not only a winner.
 
-The standard is vendor-neutral and repeatable. It does not imply that local processing is automatically safer, that a listed product is compliant, or that a score is a certification. The customer’s accountable owner decides whether a tool and workflow are permitted.
+## 2. Scale the process to the organisation
 
-## 2. Copyable capability ladder
+The headcount bands are operating guidance, not regulatory thresholds. Complexity, risk and distributed offices can justify a more formal process at any size.
 
-Use the same ladder across sectors; set the minimum control profile separately for each deployment.
+| Organisation size | Proportionate approach |
+|---|---|
+| 1 to 5 people | The owner can request, assess and approve a device, using a one page record of workload, security needs, price and support. Ask an IT or professional adviser when the device or data risk is outside the owner's capability. |
+| 6 to 20 people | Name an IT decision owner and a separate budget approver where practical. Keep one device and AI service register, standard specifications and a short approval record. |
+| 21 to 100 people | Use a small cross functional review group for material purchases, with named technology, business, security or privacy, finance and procurement roles. Keep a register, test evidence, exceptions and lifecycle review dates. |
+| More than 100 people | Use formal procurement and architecture governance, delegated financial authority, security and privacy review, vendor management, service acceptance, asset lifecycle and documented exception controls. |
 
-| Level | Example capability | Good fit | Limits to state |
+## 3. How to choose
+
+### Define the work
+
+Describe the user role and tasks: office applications, financial or specialist software, video meetings, recording, transcription, summarisation, virtual machines, development, graphics or local model inference. Estimate recording hours, document sizes, simultaneous jobs, mobility, battery needs and expected refresh period.
+
+### Set the control and compatibility floor
+
+The buyer identifies permitted data classes and approved AI services. Confirm the device supports the required operating system, business applications, printers, scanners, cameras, VPN, identity provider, management and security controls. Check accessibility and assistive technology needs. For sensitive workflows, consult the organisation's own privacy, security, legal and compliance owners.
+
+### Compare the whole cost
+
+Include the device, memory and storage configuration, dock, displays, software, deployment, management, warranty, repairs, spare pool, support, electricity for shared hosts and staff administration over three years. Use Australian prices including GST where available. A current public retail price is not a fleet quote.
+
+### Choose the AI execution path
+
+Decide whether a workflow should use an approved cloud service, local transcription on each endpoint, or a controlled shared local service. Compare actual data handling, latency, quality, capacity and administration. Do not assume a neural processing unit or an AI PC label makes local summarisation useful for the intended workload.
+
+## 4. Capability ladder
+
+| Level | Typical configuration | Suitable starting workload | Limit to make visible |
 |---|---|---|---|
-| **A. Cloud-assisted basic endpoint** | Managed 16 GB / 512 GB business laptop; approved cloud transcription/summarisation | Standard office work; the device records or uploads only when an approved service and workflow permit it | Local storage and a capable browser do not mean local AI. Cloud data handling depends on the service contract, settings and workflow. |
-| **B. Local transcription endpoint** | Recent business laptop, preferably 32 GB / 1 TB; CPU or integrated GPU acceleration | Batch transcription of one meeting at a time using a speech-recognition model; drafts with timestamps | Speed and battery impact vary. A laptop is not a shared multi-user server. Transcription does not itself produce a reliable summary. |
-| **C. Upgradeable or power-user endpoint** | Business laptop with verified replaceable RAM/SSD; 32 GB / 1 TB baseline, higher capacity if the workload demonstrates need | Frequent local transcription, development or testing small local language models | Upgradeability is SKU-specific. More system RAM does not equal GPU VRAM or guarantee fast summarisation. |
-| **D. Shared inference appliance** | High-unified-memory Apple host or supported NVIDIA GPU workstation/server behind a controlled service | Queued processing, shared transcription and small/medium-model summarisation where volume and concurrency justify it | Requires identity, authorisation, network isolation, patching, monitoring, backups, support ownership and tested capacity. It is not compliant by virtue of being on-premises. |
+| Secure baseline | Managed business laptop, Windows Pro or managed macOS, 16 GB memory and 512 GB SSD where the workload permits | Office work and approved cloud AI with human review | Not a local AI workstation. Confirm that memory and storage are sufficient for the user's applications and lifecycle. |
+| Mid tier | Business laptop, 32 GB memory and 1 TB SSD | Multitasking, local batch transcription, approved cloud or shared service summarisation | Local transcription speed varies with model, audio, thermal limits and processor. Not a multi user inference server. |
+| Future ready | Repairable or upgradeable business laptop, 32 GB or more, 1 TB or more, verified service manual and parts availability | Longer service life, replaceable storage or memory where supported, heavier professional workloads | Upgradeability is exact SKU and generation specific. Soldered memory cannot be upgraded later. Higher RAM does not mean dedicated GPU memory. |
+| Enterprise high end | High memory Apple Silicon host or supported NVIDIA workstation or server, with controlled service access | Shared queued transcription and summarisation after measured demand justifies a host | Hardware is only one component. Identity, matter permissions, network design, patching, audit, backup, support and model operations remain necessary. |
 
-Always report speech recognition and language-model summarisation separately. Recordings can be transcribed locally on modest devices while summarisation remains cloud-assisted or is sent to a controlled shared host. State model, quantisation, language, audio duration, turnaround time and concurrency in results.
+## 5. Processor and platform comparison
 
-## 3. Sector extensions: common core, different gates
+| Platform | Potential strengths | Compatibility and lifecycle checks |
+|---|---|---|
+| AMD Ryzen and Ryzen AI, x86 Windows | Strong price to performance options; broad compatibility with traditional Windows business software | Exact SKU, memory configuration, cooling, battery, driver and business support determine results. An NPU is not proof that an application runs locally on it. |
+| Intel Core Ultra, x86 Windows | Broad Windows compatibility, business laptop availability and integrated graphics or NPU in selected models | Compare exact generation, sustained performance, memory and support terms. A processor family name is not a benchmark. |
+| Qualcomm Snapdragon, Windows on ARM | Efficient mobile designs and capable integrated AI acceleration in supported systems | Confirm every finance, accounting, VPN, printer, scanner, browser plug in and security agent. Some x86 applications use emulation; peripherals and drivers may not. Check native support before fleet selection. |
+| Apple Silicon, macOS | Strong performance per watt and unified memory that can support local model experiments | Memory is not upgradeable after purchase. Check financial software, identity, MDM, backup, peripherals and support ownership. Unified memory is shared by the system and GPU. |
+| NVIDIA GPU system | Strong parallel compute and broad support for GPU inference software | Choose VRAM for the target model and concurrent jobs; validate system RAM, power, cooling, drivers, noise, warranty and who patches the model stack. A workstation is not automatically a supported server. |
 
-The **core** records hardware, workload, evidence, cost and support. A **sector pack** adds the customer’s regulatory and operational questions; it must not silently change the core score or claim legal approval.
+## 6. Evidence and test labels
 
-### Higher-regulation / sensitive-data profile
+- **Tested:** Gearlist or a buyer ran the published protocol on the exact configuration. Publish date, firmware and software versions, workload, conditions and results.
+- **Vendor stated:** A manufacturer or supplier claim with its source and access date.
+- **Specification derived:** An estimate from published specifications, not measured performance.
+- **Quote required:** Fleet price, stock, staging, onsite service, repair response or loaner term needs written supplier confirmation.
+- **Unknown:** Adequate evidence is not available.
 
-Examples may include financial advice, accounting, legal, health, insurance and public-sector work. The exact obligations differ by entity, activity, jurisdiction, contract and data class. Require the buyer’s own accountable privacy/compliance/security owners to complete this pack.
+Each listing includes its exact Australian SKU and configuration. Test evidence for one configuration does not automatically apply to every device in the family.
 
-- Data classes allowed for recording, transcription, summarisation and model prompts.
-- Recording notice/consent process and permitted meeting types.
-- Processing location, subprocessors, access and retention/deletion terms.
-- Identity, MFA, device management, encryption, patching, endpoint protection and auditability.
-- Matter/client-level authorisation; no cross-client retrieval by default.
-- Approved record system, human review, correction trail and retention decision.
-- Supplier support location, escalation path, warranty, repair/loaner, incident notification and end-of-life.
-- Applicable framework mapping, such as ACSC Essential Eight maturity guidance; mapping is not evidence of compliance.
-- Sector-specific review: e.g. ASIC advice-record obligations where applicable; do not assume every transcript or summary is itself a record of advice.
+## 7. Repeatable test method
 
-### Lower-regulation / general SME profile
+Use synthetic, licensed or otherwise approved recordings and documents. Do not publish client audio, personal information or confidential transcripts.
 
-Examples may include trades, retail, agencies and creators. “Less regulated” does not mean “no privacy, security or contract duties.” Keep a proportionate baseline:
+- Publish the test script, language, speakers, recording length, room or call conditions and data rights.
+- Compare speech recognition against a checked transcript. Report word error rate and a short error list covering names, numbers, omissions and speaker attribution.
+- Score summaries for factual accuracy, coverage, unsupported claims, action extraction, readability and source references.
+- Record exact hardware, operating system, application, model and version, quantisation, configuration, network state, input size, run time, concurrent jobs and any resource or thermal observations.
+- Repeat performance runs at least three times and report median and range.
+- Have a human reviewer check the summary. Speaker labels and generated summaries are not independent proof of identity or fact.
+- Keep local, cloud and hybrid results distinct. State when a test is specification derived rather than run on physical hardware.
 
-- Identify personal, confidential and commercially sensitive data.
-- Check service terms, model-training settings, retention and export/delete controls.
-- Use managed accounts, MFA, supported devices, encryption, updates and backups.
-- Avoid recording people without an appropriate notice/permission process.
-- Keep a human owner for factual and customer-facing review.
-- Compare workflow time saved against subscription, device, support and training cost.
+## 8. Quarterly review
 
-### Enterprise/team procurement extension
+Gearlist reviews the standard and recommendations quarterly. The review covers availability from Australian supply channels, AUD prices including GST, exact configuration, stock observation date, Australian warranty and service, operating system support, compatibility, current AI model and service terms, and published test evidence.
 
-For a multi-office or larger buyer, add fleet enrolment/staging, identity integration, asset inventory, application compatibility, standard images, shipping, spare/loaner pool, lifecycle refresh, support geography/SLA, deployment capacity, accessibility, sustainability and exit/data portability. Require a like-for-like written quote; public retail price is not a fleet quote. Gearlist can structure the comparison, but the customer should own supplier selection, purchasing, account ownership and acceptance.
+- Use the manufacturer's Australian store or Australian retailers and business suppliers such as Officeworks, JB Hi Fi, Umart, Scorptec, MSY, Centre Com, Mwave and Data#3.
+- Exclude grey imports and overseas only products from recommended Australian picks.
+- Record prices with access date, GST status, stock status and configuration. Do not imply a public price is a fleet discount.
+- Verify onsite service, local repair arrangements, response time, loan equipment and support coverage from written Australian terms. Mark unconfirmed terms as unknown or quote required.
+- If a page cannot be checked or sources conflict, say so. Do not convert a failed check into a claim of no stock.
+- Keep prior dated results for context and mark superseded models clearly.
+- State what changed, why, source, reviewer and whether hardware was retested.
 
-## 4. Evaluation method
+## 9. Australian references
 
-### Evidence labels
-
-Every claim receives one label:
-
-- **Tested:** measured by Gearlist or the buyer using the published protocol; include date, exact SKU, OS, software/model versions and conditions.
-- **Vendor-stated:** published by the manufacturer or supplier; cite the source and access date.
-- **Spec-derived:** reasonable implication from documented hardware, not measured performance.
-- **Quote-required:** warranty, fleet pricing, deployment, stock or service term needs written supplier confirmation.
-- **Unknown:** no adequate evidence yet.
-
-Do not put “tested” on a family name when only one SKU was tested. Keep source evidence and results with the exact configuration.
-
-### Hard gates before scoring
-
-Record pass/fail/unknown for: supported OS and security updates; required business application/peripheral compatibility; minimum memory/storage; encryption and device-management capability; service/warranty suitable to the buyer; and the buyer’s data/workflow approval. A failed gate is not rescued by a high performance score. An unknown remains visible.
-
-### Scored dimensions (1 to 5, with evidence confidence shown separately)
-
-1. **Workload fit:** transcription and summarisation results, reported separately.
-2. **Speed and capacity:** real-time factor/turnaround and concurrent jobs.
-3. **Quality:** speech recognition and summary fidelity, including omissions and unsupported claims.
-4. **Three-year cost:** device, upgrades, support, accessories, software, hosting, energy and staff/admin time; disclose assumptions.
-5. **Supportability:** warranty, response/repair, loaners, local service and fleet provisioning.
-6. **Security/administration fit:** manageability, encryption, identity, logging and update lifecycle.
-7. **Upgrade/lifecycle:** verified RAM/SSD replaceability, repairability, supported life and end-of-life plan.
-8. **Data/workflow fit:** assessed against the buyer’s own sector pack; never a generic compliance score.
-
-Publish the dimension results and profile weights. Avoid one universal “best device” ranking. A value-focused SME and a regulated enterprise may weight cost and support differently, while still seeing the same evidence.
-
-## 5. Reproducible test kit
-
-1. Use a licensed, consented, synthetic or otherwise approved test recording. Publish the script, speaker count, accent/language, audio conditions and test-data rights; do not publish identifiable client audio or transcripts.
-2. Provide a verified reference transcript. Report word error rate (WER) and a short error taxonomy (names, numbers, product terms, omissions, speaker attribution). Do not treat diarisation labels as proof of identity.
-3. Use a fixed summary task and rubric: factual accuracy, coverage of decisions/actions/open questions, unsupported claims, correct names/numbers, readability and citation to transcript timestamps.
-4. Record endpoint SKU, RAM/VRAM, OS, drivers, model/version, quantisation, settings, network state, audio length, runtime, energy/thermal behaviour where available, and whether the test was local or cloud.
-5. Repeat at least three runs for performance; report median and range. Test one job and the intended concurrency separately.
-6. Have a human reviewer score summaries blind to device where practical. Publish rubric, sample size and limitations.
-7. Label results **tested on this configuration**; do not extrapolate silently to a device family or a different model.
-
-## 6. Weekly update and release governance
-
-**Suggested cadence:** every Monday, automated collection of public prices, stock signals and product-page changes; human review before merging any material change. Automation creates a proposed change set, not a public truth.
-
-- Preserve dated snapshots and source URLs; identify GST, shipping, configuration, promotion and availability assumptions.
-- Never use credentials or bypass access controls to collect business-account pricing. Mark those fields **quote-required**.
-- If page parsing fails or sources conflict, open an issue for review; do not convert a missing result into “unavailable.”
-- Separate volatile price/stock fields from slower technical specifications and test results.
-- Changelog each release: what changed, source/date, affected SKU, reviewer, reason and whether the result was retested.
-- Publish a weekly data refresh only when reviewed; otherwise publish “no verified change” or “update delayed.”
-- Version the core and sector packs independently so a sector-specific update does not silently alter the common method.
-- Require two-person review for test results, sector guidance and changes to gates. Record conflicts of interest and sponsored/vendor-supplied equipment.
-- Retire stale SKUs visibly; retain prior dated entries for comparison, not as current recommendations.
-
-## 7. Open-source and reuse model
-
-This standard is published under:
-
-- **Standard text and checklists:** Creative Commons Attribution 4.0 International (CC BY 4.0), so others may copy and adapt with attribution.
-- **Evaluation scripts and automation:** the MIT licence, like the rest of the Gearlist repository.
-- **Test data:** publish only if its own rights and privacy basis permit; prefer generated/synthetic material and publish the generation method.
-- **Gearlist name and logo:** not covered by either licence. Reuse of the standard should not imply Gearlist endorsement or certification.
-- **Contributions:** by pull request under the repository's [CONTRIBUTING.md](https://github.com/techhorizonlabs/gearlist/blob/main/CONTRIBUTING.md), with sources for every claim and any vendor relationship disclosed. The same route corrects or challenges a result.
-
-If you adapt it, do not put a customer's name, staff, internal documents, client material or supplier-account discounts into a public copy. A named case study needs written approval from that organisation.
-
-## Sources
-
-- OAIC, [Guidance on privacy and the use of commercially available AI products](https://www.oaic.gov.au/privacy/privacy-guidance-for-organisations-and-government-agencies/guidance-on-privacy-and-the-use-of-commercially-available-ai-products), accessed 11 Dec 2026.
-- Australian Cyber Security Centre, [Essential Eight](https://www.cyber.gov.au/resources-business-and-government/essential-cyber-security/essential-eight), accessed 11 Dec 2026.
-- ASIC, [RG 175: Licensing: Financial product advisers: conduct and disclosure](https://download.asic.gov.au/media/pqpe0hwc/rg175-published-21-november-2024-20241219.pdf), accessed 11 Dec 2026.
-- NIST, [AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework), accessed 11 Dec 2026.
-- Creative Commons, [Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/), accessed 11 Dec 2026.
-- Open Source Initiative, [The MIT License](https://opensource.org/license/mit), accessed 11 Dec 2026.
-- OpenAI Whisper, [repository and model documentation](https://github.com/openai/whisper), accessed 11 Dec 2026.
+- [Australian Cyber Security Centre Essential Eight](https://www.cyber.gov.au/resources-business-and-government/essential-cyber-security/essential-eight)
+- [Officeworks for Business](https://www.officeworks.com.au/campaigns/officeworksforbusiness)
+- [JB Hi Fi Business](https://www.jbhifibusiness.com.au/)
+- [Umart Corporate](https://www.umart.com.au/corporate/services)
+- [Scorptec Corporate](https://www.scorptec.com.au/register)
+- [MSY Technology](https://www.msy.com.au/)
+- [Centre Com](https://www.centrecom.com.au/)
+- [Mwave](https://www.mwave.com.au/)
+- [Data#3 Microsoft Surface](https://www.data3.com/partners/microsoft/microsoft-surface-devices-family/)
