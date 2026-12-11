@@ -124,7 +124,7 @@ This standard is published under:
 - **Evaluation scripts and automation:** the MIT licence, like the rest of the Gearlist repository.
 - **Test data:** publish only if its own rights and privacy basis permit; prefer generated/synthetic material and publish the generation method.
 - **Gearlist name and logo:** not covered by either licence. Reuse of the standard should not imply Gearlist endorsement or certification.
-- **Contributions:** by pull request under the repository's CONTRIBUTING.md, with sources for every claim and any vendor relationship disclosed. The same route corrects or challenges a result.
+- **Contributions:** by pull request under the repository's [CONTRIBUTING.md](https://github.com/techhorizonlabs/gearlist/blob/main/CONTRIBUTING.md), with sources for every claim and any vendor relationship disclosed. The same route corrects or challenges a result.
 
 If you adapt it, do not put a customer's name, staff, internal documents, client material or supplier-account discounts into a public copy. A named case study needs written approval from that organisation.
 
@@ -135,5 +135,5 @@ If you adapt it, do not put a customer's name, staff, internal documents, client
 - ASIC, [RG 175: Licensing: Financial product advisers: conduct and disclosure](https://download.asic.gov.au/media/pqpe0hwc/rg175-published-21-november-2024-20241219.pdf), accessed 11 Dec 2026.
 - NIST, [AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework), accessed 11 Dec 2026.
 - Creative Commons, [Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/), accessed 11 Dec 2026.
-- Apache Software Foundation, [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), accessed 11 Dec 2026.
+- Open Source Initiative, [The MIT License](https://opensource.org/license/mit), accessed 11 Dec 2026.
 - OpenAI Whisper, [repository and model documentation](https://github.com/openai/whisper), accessed 11 Dec 2026.
