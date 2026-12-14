@@ -1,6 +1,6 @@
 {
   "title": "Gearlist",
-  "updated": "2026-11-15",
+  "updated": "2026-12-14",
   "resources": [
     {
       "id": "agent-deck",
@@ -4746,6 +4746,20 @@
       "source_checked": "2026-11-07",
       "added": "2026-11-07",
       "verification": "Official documentation reviewed; not connected or independently tested",
+      "thl_project": false
+    },
+    {
+      "id": "socialtap-mcp",
+      "name": "SocialTap MCP server",
+      "category": "MCP and integrations",
+      "url": "https://socialtap.dev/docs/mcp/",
+      "description": "SocialTap's hosted MCP server that lets an agent read public profiles, posts, comments, transcripts, searches and ad libraries from TikTok, Instagram, YouTube, X, LinkedIn, Reddit and other platforms, returned in one JSON schema.",
+      "for_whom": "Marketers, researchers and developers who want an agent to look up creators, posts or competitors' ads without writing a scraper.",
+      "access_notes": "Remote URL https://socialtap.dev/mcp over Streamable HTTP. Claude Code: claude mcp add --transport http --scope user socialtap https://socialtap.dev/mcp, then claude mcp login socialtap. Signing in with OAuth creates or opens a SocialTap account in the browser; clients that cannot sign in send an API key instead. A new account gets free credits, then each data call spends credits at the same price as the REST API, and failed calls are free. Listing the tools, find_endpoint and the docs tools work without signing in. Its monitor tools create and delete scheduled checks on your account, and buy_credits returns a checkout link that you pay in the browser. It reads public, logged-out data only.",
+      "source_url": "https://socialtap.dev/docs/mcp/",
+      "source_checked": "2026-12-14",
+      "added": "2026-12-14",
+      "verification": "Official documentation reviewed; not independently tested",
       "thl_project": false
     },
     {
