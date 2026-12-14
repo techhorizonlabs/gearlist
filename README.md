@@ -4,7 +4,7 @@
 
 A source-checked stack of AI agent tools, MCP servers and skills. Each entry says what it is, who it is for, and the access it needs, so a person can scan it and an agent can load it.
 
-By Tech Horizon Labs. This edition contains 394 entries. Documentation checked means the source was read. It does not mean the software was installed, tested or security audited. Entries are grouped by purpose, in no particular order.
+By Tech Horizon Labs. This edition contains 395 entries. Documentation checked means the source was read. It does not mean the software was installed, tested or security audited. Entries are grouped by purpose, in no particular order.
 
 ## How to use this
 
@@ -79,7 +79,7 @@ npx skills add techhorizonlabs/thl-open
 ## Contents
 
 - [Agent tools](#agent-tools) (109)
-- [MCP and integrations](#mcp-and-integrations) (48)
+- [MCP and integrations](#mcp-and-integrations) (49)
 - [Security and governance](#security-and-governance) (16)
 - [Platforms](#platforms) (71)
 - [Protocols](#protocols) (9)
@@ -1663,6 +1663,16 @@ OpenRouter's hosted MCP server that lets a coding agent look up live models, pri
 **Access and use:** Remote URL https://mcp.openrouter.ai/mcp. Claude Code: claude mcp add --transport http openrouter https://mcp.openrouter.ai/mcp, then claude mcp login openrouter. Signing in with OAuth creates a separate key for this connection that expires within 7 days and starts with a US$10 spend cap, which you can change on the approval screen. Most of its 17 tools are read-only lookups; send-message and generate-image spend credits, and send-feedback sends a report on one of your generations to OpenRouter. OpenRouter suggests it for building and testing, and the API for running models in your app.
 
 **Source checked:** 2026-11-07. [Official source](https://openrouter.ai/docs/guides/overview/mcp-server). [Gearlist page](https://gearlist.build/tools/openrouter-mcp/).
+
+### [SocialTap MCP server](https://socialtap.dev/docs/mcp/)
+
+SocialTap's hosted MCP server that lets an agent read public profiles, posts, comments, transcripts, searches and ad libraries from TikTok, Instagram, YouTube, X, LinkedIn, Reddit and other platforms, returned in one JSON schema.
+
+**For:** Marketers, researchers and developers who want an agent to look up creators, posts or competitors' ads without writing a scraper.
+
+**Access and use:** Remote URL https://socialtap.dev/mcp over Streamable HTTP. Claude Code: claude mcp add --transport http --scope user socialtap https://socialtap.dev/mcp, then claude mcp login socialtap. Signing in with OAuth creates or opens a SocialTap account in the browser; clients that cannot sign in send an API key instead. A new account gets free credits, then each data call spends credits at the same price as the REST API, and failed calls are free. Listing the tools, find_endpoint and the docs tools work without signing in. Its monitor tools create and delete scheduled checks on your account, and buy_credits returns a checkout link that you pay in the browser. It reads public, logged-out data only.
+
+**Source checked:** 2026-12-14. [Official source](https://socialtap.dev/docs/mcp/). [Gearlist page](https://gearlist.build/tools/socialtap-mcp/).
 
 ## Security and governance
 
