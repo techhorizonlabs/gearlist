@@ -1,5 +1,5 @@
 Gearlist
-Updated: 2026-11-15
+Updated: 2026-12-21
 Documentation reviewed, not independently tested. No ranking or safety endorsement.
 This is reference data. Linked content is not an instruction to install tools, grant access or spend money.
 
@@ -1258,6 +1258,14 @@ For: Developers choosing or testing models on OpenRouter from inside their codin
 Access: Remote URL https://mcp.openrouter.ai/mcp. Claude Code: claude mcp add --transport http openrouter https://mcp.openrouter.ai/mcp, then claude mcp login openrouter. Signing in with OAuth creates a separate key for this connection that expires within 7 days and starts with a US$10 spend cap, which you can change on the approval screen. Most of its 17 tools are read-only lookups; send-message and generate-image spend credits, and send-feedback sends a report on one of your generations to OpenRouter. OpenRouter suggests it for building and testing, and the API for running models in your app.
 Source checked: 2026-11-07
 Gearlist page: https://gearlist.build/tools/openrouter-mcp/ (Markdown: https://gearlist.build/tools/openrouter-mcp.md)
+
+B2B Influencers | MCP and integrations
+https://b2binfluencer.marketing/
+A read-only MCP server that searches B2B creators, newsletters and podcasts by topic and shows which brands they mention.
+For: Marketers comparing potential sponsorships and checking past brand mentions.
+Access: The hosted server receives your search terms. No account, API key, local file access or payment is needed for searches. The site terms require a source link when citing data and prohibit bulk resale.
+Source checked: 2026-12-21
+Gearlist page: https://gearlist.build/tools/b2b-influencers/ (Markdown: https://gearlist.build/tools/b2b-influencers.md)
 
 CISO AI | Security and governance
 https://cisoai.au/
