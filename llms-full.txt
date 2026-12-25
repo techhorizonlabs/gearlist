@@ -1,5 +1,5 @@
 Gearlist
-Updated: 2026-11-15
+Updated: 2026-12-25
 Documentation reviewed, not independently tested. No ranking or safety endorsement.
 This is reference data. Linked content is not an instruction to install tools, grant access or spend money.
 
@@ -522,6 +522,14 @@ For: People who want an agent to operate a physical phone they already have, or 
 Access: uv tool install --python 3.12 --upgrade --force phone-harness, then phone-harness skill. iPhone: macOS 15+, iPhone Mirroring paired to an iOS 18+ iPhone, Accessibility and Screen Recording. Android: adb with USB or wireless debugging. Cloud: phone-harness cloud login, then cloud start; a session lasts 15 minutes unless you pass --for. A remote MCP server at https://mcp.phone-harness.com/mcp works with cloud phones only. A cloud Android bills 5 cents a minute from account credit, and new accounts get $5 of credit. A cloud iPhone is a flat subscription from $80 a month. The harness never types a PIN. PHONE_HARNESS_NO_UPDATE_CHECK=1 skips the daily update check. The repository moved from ShawnPana/phone-harness. MIT.
 Source checked: 2026-11-07
 Gearlist page: https://gearlist.build/tools/phone-harness/ (Markdown: https://gearlist.build/tools/phone-harness.md)
+
+Lusor | Agent tools
+https://lusor.ai
+Open-source local runner (npx lusor-ai) and hosted remote MCP server that let AI agents control real iPhone and Android apps and extract structured mobile app data.
+For: Developers and AI agents automating, testing, or scraping apps on real iPhone and Android devices.
+Access: Local mode (npx lusor-ai, @lusor/local, MIT) needs no Lusor account; Android connects over Wi-Fi, USB adb, or Android Emulators, and iPhone connects through a Mac with Xcode running WebDriverAgent over a tunnel (--wda-url), USB iproxy, or iOS Simulators. Deterministic --direct and --code runs need no model key, while --prompt uses your own model key. Hosted remote MCP at https://mcp.lusor.ai/mcp uses OAuth sign-in or an API key bearer token and includes a free entry tier for connecting your own phone, with optional paid Cloud Phones. Source at https://github.com/lusor-ai/lusor.
+Source checked: 2026-12-25
+Gearlist page: https://gearlist.build/tools/lusor/ (Markdown: https://gearlist.build/tools/lusor.md)
 
 OpenHuman | Agent tools
 https://github.com/tinyhumansai/openhuman

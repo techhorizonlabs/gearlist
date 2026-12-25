@@ -4,7 +4,7 @@
 
 A source-checked stack of AI agent tools, MCP servers and skills. Each entry says what it is, who it is for, and the access it needs, so a person can scan it and an agent can load it.
 
-By Tech Horizon Labs. This edition contains 394 entries. Documentation checked means the source was read. It does not mean the software was installed, tested or security audited. Entries are grouped by purpose, in no particular order.
+By Tech Horizon Labs. This edition contains 395 entries. Documentation checked means the source was read. It does not mean the software was installed, tested or security audited. Entries are grouped by purpose, in no particular order.
 
 ## How to use this
 
@@ -78,7 +78,7 @@ npx skills add techhorizonlabs/thl-open
 
 ## Contents
 
-- [Agent tools](#agent-tools) (109)
+- [Agent tools](#agent-tools) (110)
 - [MCP and integrations](#mcp-and-integrations) (48)
 - [Security and governance](#security-and-governance) (16)
 - [Platforms](#platforms) (71)
@@ -741,6 +741,16 @@ A CLI and skill that lets a coding agent tap, type and read a real iPhone or And
 **Access and use:** uv tool install --python 3.12 --upgrade --force phone-harness, then phone-harness skill. iPhone: macOS 15+, iPhone Mirroring paired to an iOS 18+ iPhone, Accessibility and Screen Recording. Android: adb with USB or wireless debugging. Cloud: phone-harness cloud login, then cloud start; a session lasts 15 minutes unless you pass --for. A remote MCP server at https://mcp.phone-harness.com/mcp works with cloud phones only. A cloud Android bills 5 cents a minute from account credit, and new accounts get $5 of credit. A cloud iPhone is a flat subscription from $80 a month. The harness never types a PIN. PHONE_HARNESS_NO_UPDATE_CHECK=1 skips the daily update check. The repository moved from ShawnPana/phone-harness. MIT.
 
 **Source checked:** 2026-11-07. [Official source](https://github.com/phone-harness/phone-harness/blob/main/install.md). [Gearlist page](https://gearlist.build/tools/phone-harness/).
+
+### [Lusor](https://lusor.ai)
+
+Open-source local runner (npx lusor-ai) and hosted remote MCP server that let AI agents control real iPhone and Android apps and extract structured mobile app data.
+
+**For:** Developers and AI agents automating, testing, or scraping apps on real iPhone and Android devices.
+
+**Access and use:** Local mode (npx lusor-ai, @lusor/local, MIT) needs no Lusor account; Android connects over Wi-Fi, USB adb, or Android Emulators, and iPhone connects through a Mac with Xcode running WebDriverAgent over a tunnel (--wda-url), USB iproxy, or iOS Simulators. Deterministic --direct and --code runs need no model key, while --prompt uses your own model key. Hosted remote MCP at https://mcp.lusor.ai/mcp uses OAuth sign-in or an API key bearer token and includes a free entry tier for connecting your own phone, with optional paid Cloud Phones. Source at https://github.com/lusor-ai/lusor.
+
+**Source checked:** 2026-12-25. [Official source](https://github.com/lusor-ai/lusor/blob/main/README.md). [Gearlist page](https://gearlist.build/tools/lusor/).
 
 ### [OpenHuman](https://github.com/tinyhumansai/openhuman)
 
