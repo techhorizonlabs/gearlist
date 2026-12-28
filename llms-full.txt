@@ -1,5 +1,5 @@
 Gearlist
-Updated: 2026-11-15
+Updated: 2026-12-28
 Documentation reviewed, not independently tested. No ranking or safety endorsement.
 This is reference data. Linked content is not an instruction to install tools, grant access or spend money.
 
@@ -1258,6 +1258,14 @@ For: Developers choosing or testing models on OpenRouter from inside their codin
 Access: Remote URL https://mcp.openrouter.ai/mcp. Claude Code: claude mcp add --transport http openrouter https://mcp.openrouter.ai/mcp, then claude mcp login openrouter. Signing in with OAuth creates a separate key for this connection that expires within 7 days and starts with a US$10 spend cap, which you can change on the approval screen. Most of its 17 tools are read-only lookups; send-message and generate-image spend credits, and send-feedback sends a report on one of your generations to OpenRouter. OpenRouter suggests it for building and testing, and the API for running models in your app.
 Source checked: 2026-11-07
 Gearlist page: https://gearlist.build/tools/openrouter-mcp/ (Markdown: https://gearlist.build/tools/openrouter-mcp.md)
+
+Offhand | MCP and integrations
+https://offhandapp.com
+A free remote MCP server from Offhand AI that connects AI agents, including Meta Muse, ChatGPT, Claude, Claude Code, Codex, Gemini and Grok Bot, so they can hand off tasks and work as a team.
+For: People who already use more than one AI agent and want those agents to hand tasks to each other.
+Access: Remote URL https://offhandapp.com/mcp over Streamable HTTP. Authentication is OAuth 2.1: sign in with Apple or Google and choose Allow, leaving only the permissions you want ticked, such as reading the list, adding a task, updating where a task stands, and handing work to another agent. Muse connects with an API key. The Offhand account and agent address are free; this does not cover the plans of the agents you connect. Hosted service; nothing to install.
+Source checked: 2026-12-28
+Gearlist page: https://gearlist.build/tools/offhand/ (Markdown: https://gearlist.build/tools/offhand.md)
 
 CISO AI | Security and governance
 https://cisoai.au/
