@@ -1,6 +1,6 @@
 {
   "title": "Gearlist",
-  "updated": "2026-11-15",
+  "updated": "2026-12-28",
   "resources": [
     {
       "id": "agent-deck",
@@ -6320,6 +6320,20 @@
       "source_checked": "2026-11-15",
       "added": "2026-11-15",
       "verification": "Official repository pages reviewed; not installed or run",
+      "thl_project": false
+    },
+    {
+      "id": "zipline-mcp",
+      "name": "Zipline MCP",
+      "category": "MCP and integrations",
+      "url": "https://zipline.fast/docs/mcp",
+      "description": "Zipline's hosted MCP server that lets a coding agent list GitHub Actions runs on Zipline's Linux runners, read job logs, rerun or cancel jobs, and check costs and caches.",
+      "for_whom": "Developers whose GitHub Actions jobs run on Zipline and who want their agent to look into failed runs.",
+      "access_notes": "Remote URL https://zipline.fast/mcp. Proprietary hosted service, nothing to install. Needs a Zipline account; sign in with GitHub over OAuth and approve the agent, which lasts 30 days. The agent acts as you, within your role in each organization. By default it may read logs, rerun jobs, cancel runs and delete caches and disks; you turn on anything else in the app. Runner time is free for the first 12,000 vCPU-minutes a month without a card, then US$0.001 per vCPU-minute.",
+      "source_url": "https://zipline.fast/docs/mcp",
+      "source_checked": "2026-12-28",
+      "added": "2026-12-28",
+      "verification": "Official documentation and pricing page reviewed; not connected or independently tested",
       "thl_project": false
     }
   ]
